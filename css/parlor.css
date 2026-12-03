@@ -1,0 +1,1218 @@
+/* ==========================================================================
+   THE CARD PARLOR — Home Screen, Multi-Seat Rings (2–8P), Sheepshead & Poker
+   ========================================================================== */
+
+/* Deck Emblem (replaces hardcoded ::after content '45') */
+.deck-card-layer.l1::after {
+  display: none !important;
+}
+
+.deck-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(229, 193, 118, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  background: rgba(65, 13, 22, 0.84);
+}
+
+/* ==========================================================================
+   Home Screen (First Page — Game Selector)
+   ========================================================================== */
+
+.home-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 20px calc(32px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 10%, rgba(23, 92, 62, 0.36) 0%, transparent 65%),
+    radial-gradient(ellipse at 50% 35%, #231914 0%, #100c0a 60%, #070504 100%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.home-inner {
+  width: min(980px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: auto 0;
+}
+
+.home-hero {
+  text-align: center;
+}
+
+.home-hero h1 {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(1.9rem, 4.5vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--gold-bright);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+}
+
+.home-subtitle {
+  margin: 8px 0 0;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+.home-toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(20, 15, 12, 0.85);
+  border: 1px solid rgba(217, 181, 108, 0.28);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.home-name-box,
+.home-join-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-game-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.game-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 22px 20px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(217, 181, 108, 0.3);
+  background: linear-gradient(160deg, rgba(28, 22, 18, 0.96) 0%, rgba(15, 11, 9, 0.98) 100%);
+  color: var(--text-main);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 184, 0.12);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.game-tile:hover {
+  transform: translateY(-4px);
+  border-color: var(--gold-bright);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(240, 211, 148, 0.3);
+}
+
+.game-tile-emerald {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(23, 92, 62, 0.38) 0%, transparent 58%),
+    linear-gradient(160deg, rgba(24, 24, 19, 0.96) 0%, rgba(12, 14, 12, 0.98) 100%);
+}
+
+.game-tile-crimson {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(145, 28, 42, 0.34) 0%, transparent 58%),
+    linear-gradient(160deg, rgba(29, 19, 18, 0.96) 0%, rgba(14, 10, 10, 0.98) 100%);
+}
+
+.game-tile-gold {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(217, 181, 108, 0.2) 0%, transparent 58%),
+    linear-gradient(160deg, rgba(28, 22, 17, 0.96) 0%, rgba(15, 11, 9, 0.98) 100%);
+}
+
+.game-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.game-tile-suit {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  color: var(--gold-bright);
+  background: rgba(217, 181, 108, 0.14);
+  border: 1px solid rgba(217, 181, 108, 0.35);
+}
+
+.game-tile-players {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(217, 181, 108, 0.24);
+  color: var(--gold-bright);
+}
+
+.game-tile-title {
+  margin: 0 0 8px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  color: var(--ivory);
+}
+
+.game-tile-tagline {
+  margin: 0 0 18px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.game-tile-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--gold-bright);
+}
+
+/* ==========================================================================
+   Lobby Navigation, Dynamic Option Grids & Multi-Player Waiting Room
+   ========================================================================== */
+
+.lobby-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  min-height: 32px;
+}
+
+.btn-link {
+  background: transparent;
+  border: none;
+  color: var(--gold);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  color: var(--gold-bright);
+  text-decoration: underline;
+}
+
+.lobby-close-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-options-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.segmented-control.cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.segmented-control.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.segmented-control.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.seg-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* Multi-Player Waiting Room Roster */
+.waiting-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 12px;
+  max-height: 180px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.roster-seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8rem;
+}
+
+.roster-seat.is-filled {
+  border-color: rgba(217, 181, 108, 0.38);
+}
+
+.roster-idx {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.roster-name {
+  flex: 1;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster-seat.is-open .roster-name {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-style: italic;
+}
+
+.roster-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.tag-gold {
+  background: rgba(217, 181, 108, 0.2);
+  color: var(--gold-bright);
+}
+
+.tag-emerald {
+  background: rgba(34, 150, 96, 0.25);
+  color: #79e2ad;
+}
+
+.tag-muted {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
+
+.bot-fill-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.bot-fill-toggle input {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+}
+
+.waiting-actions {
+  margin-top: 10px;
+}
+
+/* ==========================================================================
+   Multi-Seat Opponent Ring (1 to 7 Opponents)
+   ========================================================================== */
+
+.opponents-ring {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: nowrap;
+  z-index: 6;
+  padding-top: 2px;
+}
+
+.opponents-ring[data-opp-count='4'],
+.opponents-ring[data-opp-count='5'] {
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.opponents-ring[data-opp-count='6'],
+.opponents-ring[data-opp-count='7'] {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+}
+
+.seat-pod {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 0.22s ease;
+}
+
+.seat-pod.is-dimmed,
+.seat-plate.is-dimmed {
+  opacity: 0.48;
+}
+
+.pod-plate {
+  padding: 4px 10px 4px 5px;
+  gap: 7px;
+}
+
+.seat-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.seat-score-chip {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(217, 181, 108, 0.14);
+}
+
+.role-badge {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.role-gold {
+  background: rgba(217, 181, 108, 0.25);
+  color: var(--gold-bright);
+  border: 1px solid rgba(217, 181, 108, 0.5);
+}
+
+.role-emerald {
+  background: rgba(27, 132, 85, 0.34);
+  color: #82eeb8;
+  border: 1px solid rgba(90, 212, 152, 0.45);
+}
+
+.role-crimson {
+  background: rgba(190, 38, 52, 0.38);
+  color: #ffb0b7;
+  border: 1px solid rgba(240, 100, 112, 0.55);
+}
+
+.role-muted {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-muted);
+}
+
+.pod-cards-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.pod-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 1 opponent (2P): generous card backs like classic 45s */
+.opponents-ring[data-opp-count='1'] .pod-cards .card-3d {
+  width: calc(var(--card-w) * 0.7);
+  height: calc(var(--card-h) * 0.7);
+  margin-left: calc(var(--card-w) * -0.25);
+}
+
+/* 2–3 opponents (3–4P) */
+.opponents-ring[data-opp-count='2'] .pod-cards .card-3d,
+.opponents-ring[data-opp-count='3'] .pod-cards .card-3d {
+  width: calc(var(--card-w) * 0.52);
+  height: calc(var(--card-h) * 0.52);
+  margin-left: calc(var(--card-w) * -0.26);
+}
+
+/* 4+ opponents (5–8P) */
+.opponents-ring[data-opp-count='4'] .pod-cards .card-3d,
+.opponents-ring[data-opp-count='5'] .pod-cards .card-3d,
+.opponents-ring[data-opp-count='6'] .pod-cards .card-3d,
+.opponents-ring[data-opp-count='7'] .pod-cards .card-3d {
+  width: calc(var(--card-w) * 0.42);
+  height: calc(var(--card-h) * 0.42);
+  margin-left: calc(var(--card-w) * -0.22);
+}
+
+/* When showdown reveals opponent cards in Hold'em, keep them easy to read */
+.table-felt[data-arena-mode='poker'] .pod-cards .card-3d {
+  width: clamp(36px, 4.4vw, 54px);
+  height: calc(clamp(36px, 4.4vw, 54px) * 1.4);
+  margin-left: -10px;
+}
+
+.pod-cards .card-3d:first-child {
+  margin-left: 0 !important;
+}
+
+.pod-cards .card-3d {
+  transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
+}
+
+.pod-trick-pile {
+  width: calc(var(--card-w) * 0.38);
+  height: calc(var(--card-h) * 0.38);
+}
+
+.pod-trick-pile .trick-mini-stack {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.pod-bet-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 11, 8, 0.85);
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+/* Action Speech Bubble */
+.pod-bubble {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 20;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  animation: popIn 0.2s ease-out;
+}
+
+.bubble-gold {
+  background: linear-gradient(180deg, #ebd08c, #c79a44);
+  color: #1c1206;
+}
+
+.bubble-emerald {
+  background: #1b784e;
+  color: #effdf5;
+  border: 1px solid #6be3aa;
+}
+
+.bubble-crimson {
+  background: #b6202c;
+  color: #fff;
+  border: 1px solid #ff949d;
+}
+
+.bubble-neutral {
+  background: rgba(20, 17, 15, 0.92);
+  color: var(--text-muted);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0px) scale(1);
+  }
+}
+
+/* ==========================================================================
+   Multi-Player Trick Arena Positions (2, 3, 4, and 5 Seats)
+   ========================================================================== */
+
+.trick-arena {
+  width: calc(var(--card-w) * 2.5);
+  height: calc(var(--card-h) * 1.32);
+}
+
+.trick-slot .card-3d {
+  width: 100%;
+  height: 100%;
+}
+
+/* 2-Player Trick Slots */
+.trick-pos-2-0 { transform: translate(34%, 8%) rotate(4deg); z-index: 3; }
+.trick-pos-2-1 { transform: translate(-34%, -10%) rotate(-5deg); z-index: 2; }
+
+/* 3-Player Trick Slots */
+.trick-pos-3-0 { transform: translate(0%, 22%) rotate(2deg); z-index: 4; }
+.trick-pos-3-1 { transform: translate(-56%, -14%) rotate(-8deg); z-index: 2; }
+.trick-pos-3-2 { transform: translate(56%, -14%) rotate(8deg); z-index: 3; }
+
+/* 4-Player Trick Slots */
+.trick-pos-4-0 { transform: translate(0%, 24%) rotate(2deg); z-index: 5; }
+.trick-pos-4-1 { transform: translate(-64%, 2%) rotate(-9deg); z-index: 2; }
+.trick-pos-4-2 { transform: translate(0%, -22%) rotate(-2deg); z-index: 3; }
+.trick-pos-4-3 { transform: translate(64%, 2%) rotate(9deg); z-index: 4; }
+
+/* 5-Player Trick Slots (Sheepshead!) */
+.trick-arena[data-seats='5'] .trick-slot,
+.trick-arena[data-seats='4'] .trick-slot,
+.trick-arena[data-seats='3'] .trick-slot {
+  width: calc(var(--card-w) * 0.86);
+  height: calc(var(--card-h) * 0.86);
+}
+
+.trick-pos-5-0 { transform: translate(0%, 26%) rotate(1deg); z-index: 6; }
+.trick-pos-5-1 { transform: translate(-74%, 6%) rotate(-10deg); z-index: 2; }
+.trick-pos-5-2 { transform: translate(-38%, -22%) rotate(-5deg); z-index: 3; }
+.trick-pos-5-3 { transform: translate(38%, -22%) rotate(5deg); z-index: 4; }
+.trick-pos-5-4 { transform: translate(74%, 6%) rotate(10deg); z-index: 5; }
+
+/* ==========================================================================
+   Texas Hold'em Poker Center Board & Betting Dock
+   ========================================================================== */
+
+.poker-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0;
+  z-index: 5;
+}
+
+.poker-pot-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.poker-street-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(10, 18, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-muted);
+}
+
+.poker-pot-pill {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(16, 12, 8, 0.88);
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.poker-side-pots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.side-pot-chip {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(217, 181, 108, 0.35);
+  color: var(--ivory);
+}
+
+.community-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1vw, 12px);
+}
+
+.board-slot {
+  width: calc(var(--card-w) * 0.9);
+  height: calc(var(--card-h) * 0.9);
+  border-radius: var(--card-radius);
+  border: 1.5px dashed rgba(217, 181, 108, 0.24);
+  background: rgba(0, 0, 0, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-slot .card-3d {
+  width: 100%;
+  height: 100%;
+}
+
+.card-3d.is-winning-card .card-front {
+  box-shadow:
+    0 0 0 2.5px var(--gold-bright),
+    0 0 22px rgba(240, 211, 148, 0.72),
+    0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* Flying Poker Chip FX */
+.fx-flying-chip {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0bf, #d4a13f 65%, #8f6417 100%);
+  border: 2px dashed #fff5d6;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  z-index: 36;
+}
+
+/* Poker Mobile-First Thumb Betting Dock */
+.action-bar-host {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.poker-dock {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(14, 11, 9, 0.94);
+  border: 1px solid rgba(217, 181, 108, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.poker-dock-main {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr 1.2fr;
+  gap: 8px;
+}
+
+.poker-dock-main .btn {
+  padding: 10px 8px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.poker-dock-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.poker-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.preset-chip {
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(217, 181, 108, 0.3);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-chip:hover {
+  border-color: var(--gold);
+  background: rgba(217, 181, 108, 0.16);
+}
+
+.preset-allin {
+  color: #ffb0b7;
+  border-color: rgba(235, 92, 103, 0.45);
+}
+
+.poker-range {
+  width: 100%;
+  accent-color: var(--gold);
+  height: 22px;
+  cursor: pointer;
+}
+
+/* Self Hand Helper Pill & Dynamic Overlap for 6–10 Cards (Sheepshead!) */
+.self-helper-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: rgba(12, 26, 18, 0.8);
+  border: 1px solid rgba(217, 181, 108, 0.32);
+  color: var(--gold-bright);
+  text-align: center;
+}
+
+.hand-self[data-card-count='6'] .card-3d,
+.hand-self[data-card-count='7'] .card-3d {
+  margin-left: calc(var(--card-w) * -0.28);
+}
+
+.hand-self[data-card-count='8'] .card-3d,
+.hand-self[data-card-count='9'] .card-3d,
+.hand-self[data-card-count='10'] .card-3d,
+.hand-self[data-card-count='11'] .card-3d,
+.hand-self[data-card-count='12'] .card-3d {
+  margin-left: calc(var(--card-w) * -0.44);
+}
+
+.call-partner-bar .call-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   Multi-Player Summary Standings & Buried Cards Box
+   ========================================================================== */
+
+.summary-extra {
+  margin-bottom: 14px;
+}
+
+.summary-bury-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(217, 181, 108, 0.24);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.summary-bury-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--gold-bright);
+}
+
+.summary-bury-chips {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bury-chip {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--ivory);
+  color: var(--ink-black);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.bury-chip.is-red {
+  color: var(--ink-red);
+}
+
+.pot-line {
+  font-size: 0.78rem;
+  margin: 3px 0;
+  color: var(--text-main);
+}
+
+.summary-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+  max-height: 220px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.standing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.84rem;
+}
+
+.standing-row.is-self {
+  border-color: rgba(217, 181, 108, 0.5);
+  background: rgba(217, 181, 108, 0.09);
+}
+
+.standing-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.standing-name > span:first-child {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standing-badge {
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.standing-nums {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.standing-delta {
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.delta-pos {
+  color: #6ee7a8;
+}
+
+.delta-neg {
+  color: #ff949d;
+}
+
+.delta-neutral {
+  color: var(--text-muted);
+}
+
+.standing-total {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--gold-bright);
+  min-width: 48px;
+  text-align: right;
+}
+
+/* ==========================================================================
+   Mobile Phone Optimizations for Home Screen, Multi-Seat & Poker
+   ========================================================================== */
+
+@media (max-width: 820px) {
+  .home-game-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-screen {
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 14px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-inner {
+    gap: 14px;
+  }
+
+  .home-subtitle {
+    font-size: 0.82rem;
+  }
+
+  .home-toolbar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .game-tile {
+    padding: 16px 16px 14px;
+  }
+
+  .game-tile-title {
+    font-size: 1.18rem;
+  }
+
+  .game-tile-tagline {
+    font-size: 0.8rem;
+    margin-bottom: 12px;
+  }
+
+  .deck-emblem {
+    width: 26px;
+    height: 26px;
+    font-size: 0.62rem;
+  }
+
+  /* Clean Grid Layout for Multi-Seat Opponent Pods on Portrait Phones */
+  .opponents-ring {
+    gap: 5px;
+  }
+
+  .opponents-ring[data-opp-count='3'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    align-items: start;
+  }
+
+  .opponents-ring[data-opp-count='4'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    align-items: start;
+  }
+
+  .opponents-ring[data-opp-count='5'],
+  .opponents-ring[data-opp-count='6'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 5px;
+    align-items: start;
+  }
+
+  .opponents-ring[data-opp-count='7'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 4px;
+    align-items: start;
+  }
+
+  .opponents-ring[data-opp-count='3'] .seat-pod,
+  .opponents-ring[data-opp-count='4'] .seat-pod,
+  .opponents-ring[data-opp-count='5'] .seat-pod,
+  .opponents-ring[data-opp-count='6'] .seat-pod,
+  .opponents-ring[data-opp-count='7'] .seat-pod {
+    width: 100%;
+    max-width: none;
+    gap: 3px;
+  }
+
+  .opponents-ring[data-opp-count='3'] .pod-plate,
+  .opponents-ring[data-opp-count='4'] .pod-plate,
+  .opponents-ring[data-opp-count='5'] .pod-plate,
+  .opponents-ring[data-opp-count='6'] .pod-plate,
+  .opponents-ring[data-opp-count='7'] .pod-plate {
+    width: 100%;
+    justify-content: center;
+    padding: 3px 5px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+
+  .opponents-ring[data-opp-count='3'] .seat-avatar,
+  .opponents-ring[data-opp-count='4'] .seat-avatar,
+  .opponents-ring[data-opp-count='5'] .seat-avatar,
+  .opponents-ring[data-opp-count='6'] .seat-avatar,
+  .opponents-ring[data-opp-count='7'] .seat-avatar {
+    display: none;
+  }
+
+  .opponents-ring[data-opp-count='3'] .seat-meta,
+  .opponents-ring[data-opp-count='4'] .seat-meta,
+  .opponents-ring[data-opp-count='5'] .seat-meta,
+  .opponents-ring[data-opp-count='6'] .seat-meta,
+  .opponents-ring[data-opp-count='7'] .seat-meta {
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .opponents-ring[data-opp-count='3'] .seat-name-row,
+  .opponents-ring[data-opp-count='4'] .seat-name-row,
+  .opponents-ring[data-opp-count='5'] .seat-name-row,
+  .opponents-ring[data-opp-count='6'] .seat-name-row,
+  .opponents-ring[data-opp-count='7'] .seat-name-row {
+    gap: 3px;
+    max-width: 100%;
+    justify-content: center;
+  }
+
+  .opponents-ring[data-opp-count='3'] .seat-name,
+  .opponents-ring[data-opp-count='4'] .seat-name,
+  .opponents-ring[data-opp-count='5'] .seat-name,
+  .opponents-ring[data-opp-count='6'] .seat-name,
+  .opponents-ring[data-opp-count='7'] .seat-name {
+    font-size: 0.64rem;
+    max-width: 58px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .opponents-ring[data-opp-count='5'] .seat-sub,
+  .opponents-ring[data-opp-count='6'] .seat-sub,
+  .opponents-ring[data-opp-count='7'] .seat-sub {
+    display: none;
+  }
+
+  /* Anchor action bubbles cleanly over the pod's bottom card zone so they never clip the top rail */
+  .pod-bubble {
+    top: auto;
+    bottom: 2px;
+    font-size: 0.6rem;
+    padding: 1px 7px;
+  }
+
+  .pod-cards-wrap {
+    min-height: 26px;
+    gap: 3px;
+  }
+
+  .pod-bet-pill {
+    font-size: 0.62rem;
+    padding: 1px 6px;
+  }
+
+  .opponents-ring[data-opp-count='3'] .pod-cards .card-3d,
+  .opponents-ring[data-opp-count='4'] .pod-cards .card-3d,
+  .opponents-ring[data-opp-count='5'] .pod-cards .card-3d,
+  .opponents-ring[data-opp-count='6'] .pod-cards .card-3d,
+  .opponents-ring[data-opp-count='7'] .pod-cards .card-3d {
+    width: 22px;
+    height: 31px;
+    margin-left: -13px;
+    border-radius: 4px;
+  }
+
+  .table-felt[data-arena-mode='poker'] .pod-cards .card-3d {
+    width: 26px;
+    height: 36px;
+    margin-left: -6px;
+  }
+
+  .table-felt[data-arena-mode='poker'] .pod-cards .corner-rank {
+    font-size: 9px;
+  }
+
+  /* Compact 5-card community board so all 5 cards fit side-by-side on 360px phones */
+  .community-board {
+    gap: 4px;
+  }
+
+  .board-slot {
+    width: clamp(50px, 16vw, 66px);
+    height: calc(clamp(50px, 16vw, 66px) * 1.4);
+  }
+
+  .board-slot .corner-rank {
+    font-size: 11px;
+  }
+
+  .board-slot .court-title {
+    display: none;
+  }
+
+  /* Compact 5-seat trick arena on mobile */
+  .trick-arena[data-seats='5'],
+  .trick-arena[data-seats='4'],
+  .trick-arena[data-seats='3'] {
+    width: calc(var(--card-w) * 2.15);
+    height: calc(var(--card-h) * 1.15);
+  }
+
+  .trick-arena[data-seats='5'] .trick-slot,
+  .trick-arena[data-seats='4'] .trick-slot,
+  .trick-arena[data-seats='3'] .trick-slot {
+    width: calc(var(--card-w) * 0.72);
+    height: calc(var(--card-h) * 0.72);
+  }
+
+  .trick-pos-5-1 { transform: translate(-66%, 4%) rotate(-9deg); }
+  .trick-pos-5-2 { transform: translate(-34%, -20%) rotate(-4deg); }
+  .trick-pos-5-3 { transform: translate(34%, -20%) rotate(4deg); }
+  .trick-pos-5-4 { transform: translate(66%, 4%) rotate(9deg); }
+
+  /* Tighter hand fan for 6–10 Sheepshead cards on narrow phones */
+  .hand-self[data-card-count='6'] .card-3d {
+    margin-left: calc(var(--card-w) * -0.28);
+  }
+  .hand-self[data-card-count='7'] .card-3d,
+  .hand-self[data-card-count='8'] .card-3d {
+    margin-left: calc(var(--card-w) * -0.44);
+  }
+  .hand-self[data-card-count='9'] .card-3d,
+  .hand-self[data-card-count='10'] .card-3d,
+  .hand-self[data-card-count='11'] .card-3d,
+  .hand-self[data-card-count='12'] .card-3d {
+    margin-left: calc(var(--card-w) * -0.54);
+  }
+
+  /* Segmented controls with 3 or 4 items stay crisp on phones */
+  .segmented-control.cols-3 {
+    gap: 5px;
+  }
+
+  .segmented-control.cols-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .poker-dock {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .poker-dock-main .btn {
+    padding: 9px 6px;
+    font-size: 0.78rem;
+  }
+}

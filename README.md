@@ -1,24 +1,24 @@
-# Forty-Five (45s)
+# The Card Parlor — Forty-Five, Sheepshead & Texas Hold'em
 
-A polished, zero-backend web edition of **Forty-Five**, the classic Irish/Atlantic trick-taking card game ([Bicycle Cards rules](https://bicyclecards.com/how-to-play/forty-five/)), designed to run directly on **GitHub Pages**.
+A zero-backend web card table featuring **Forty-Five**, **Sheepshead (3–5 players)**, and **Texas Hold'em (2–8 players)** — built with shared 3D SVG playing cards, smooth deal/trick animations, Web Audio card-table sound effects, AI bots, and multi-player WebRTC (PeerJS) online tables designed for **GitHub Pages** and mobile phones.
 
-## Features
+## Games Included
 
-- **Authentic Forty-Five Rules**:
-  - *"Low in black, high in red"* spot-card rankings
-  - **Ace of Hearts (`A♥`)** is always the 3rd-best trump (`5`, `J`, `A♥`, …)
-  - **Robbing the Trump** (exchange for the turned trump if holding the trump Ace, or dealer claiming a turned Ace)
-  - **Reneging rule** (`5`, `J`, and `A♥` are never forced out by a lower trump lead)
-  - **Toggleable Scoring** in the lobby:
-    - **Standard (to 45)**: 3–4 tricks = 5 pts, 5 tricks = 10 pts
-    - **Alternative (to 45)**: 3 tricks = 5 pts, 4 tricks = 15 pts, 5 tricks = 25 pts
-- **Fluid 3D Card Animations & Audio**:
-  - Custom high-DPI SVG playing cards with authentic pip layouts and court crests
-  - 3D CSS card flips, parabolic dealing arcs (3-then-2 packets), hover lift, and trick sweeps
-  - Procedural Web Audio card-table sound effects (deal, flip, felt snap, sweep, chimes)
-- **Play Solo or Peer-to-Peer Online**:
-  - **House Bot** AI for instant solo games
-  - **P2P Multiplayer** via WebRTC (PeerJS) with shareable 5-letter table codes and `?join=CODE` invite links — no server or database required
+### 1. Forty-Five (2 Players)
+- Authentic [Bicycle Cards rules](https://bicyclecards.com/how-to-play/forty-five/): *"Low in black, high in red"*, `A♥` always 3rd-best trump (`5`, `J`, `A♥`, …), Robbing the Trump, Reneging rule, and toggleable Standard (`5/10`) or Alternative (`5/15/25`) scoring to 45.
+
+### 2. Sheepshead (3–5 Players)
+- Authentic 32-card Piquet deck (`7–A`), 14 permanent trumps (`Q♣ Q♠ Q♥ Q♦ J♣ J♠ J♥ J♦ A♦ 10♦ K♦ 9♦ 8♦ 7♦`), 120 total card points (`A=11, 10=10, K=4, Q=3, J=2`), picking, burying, hidden partner reveal, and zero-sum scoring (Normal, Schneider `<31`, Schwarz / No Trick, Going Alone).
+- Full house-rule toggles: **3 / 4 / 5 Players**, **Called Ace** or **Jack of ♦** partner, **Leaster / Forced Pick / Doubler** on all-pass, **Double on the Bump**, and **Spitz (`7♦`)**.
+
+### 3. Texas Hold'em (2–8 Players)
+- No-Limit Hold'em with rotating Dealer/SB/BB (including proper heads-up blind order), Flop/Turn/River community board, exact 5-of-7 hand evaluator with kicker tie-breakers, automatic multi-way **All-In Side Pots**, split pots, live hand-strength helper, and mobile thumb betting dock.
+- Full table toggles: **2 / 4 / 6 / 8 Seats**, **Starting Stack (`$500` / `$1,000` / `$2,000`)**, **Blinds (`$5/$10` / `$10/$20` / `$25/$50`)**, and optional **Turbo Blinds**.
+
+## Multi-Player Online Tables (Zero Backend)
+- Host creates a 5-letter table code and shareable `?join=CODE` invite link via PeerJS (Host-Authoritative Star Topology supporting **2–8 seats**).
+- Friends can join directly from the Home Screen without choosing the game first — the table automatically loads the host's game and house rules.
+- Hosts can optionally **Fill empty seats with AI Bots** to start immediately with any group size.
 
 ## Running Locally
 
@@ -26,14 +26,8 @@ A polished, zero-backend web edition of **Forty-Five**, the classic Irish/Atlant
 python3 -m http.server 8080
 ```
 
-Then open `http://localhost:8080`.
-
-## Running Rules Tests
+## Running Unit Tests
 
 ```bash
-node --test tests/rules.test.mjs
+node --test tests/rules.test.mjs tests/sheepshead.test.mjs tests/holdem.test.mjs
 ```
-
-## Deploying to GitHub Pages
-
-Push to the `main` branch and enable **Settings → Pages → Source: GitHub Actions**. The included `.github/workflows/pages.yml` deploys automatically.

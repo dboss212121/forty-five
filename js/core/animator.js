@@ -31,24 +31,27 @@ export async function flyCard({
   toRect,
   startFaceUp = false,
   endFaceUp = true,
-  duration = 420,
+  duration = 400,
   startRot = 0,
   endRot = 0,
-  arcLift = 28,
-  trumpSuit = null,
+  arcLift = 24,
+  isTrump = false,
+  trumpTitle = 'Trump Card',
   size = 'normal',
   cardWidth = null,
   cardHeight = null,
   keepScale = false,
 }) {
+  if (!fxLayer || !fromRect || !toRect) return;
+
   const el = createCardElement(card, {
     faceUp: startFaceUp,
-    trumpSuit,
+    isTrump,
+    trumpTitle,
     size,
   });
   el.classList.add('fx-flying-card');
 
-  // Resolve exact single-card dimensions so container rects (like hand fans) never stretch the card
   const isCardSized = (r) => {
     if (!r || !r.width || !r.height) return false;
     const ratio = r.width / r.height;
@@ -65,12 +68,11 @@ export async function flyCard({
       cardW = toRect.width;
       cardH = toRect.height;
     } else {
-      cardW = 84;
-      cardH = 118;
+      cardW = 76;
+      cardH = 106;
     }
   }
 
-  // Position at starting center
   el.style.width = `${cardW}px`;
   el.style.height = `${cardH}px`;
   el.style.left = `${fromRect.cx - cardW / 2}px`;
@@ -84,7 +86,6 @@ export async function flyCard({
   const midY = dy * 0.5 - arcLift;
   const midRot = (startRot + endRot) * 0.5 + (dx >= 0 ? 4 : -4);
 
-  // Trigger 3D flip mid-flight if face state changes
   if (startFaceUp !== endFaceUp) {
     setTimeout(() => {
       el.classList.toggle('is-facedown', !endFaceUp);
@@ -120,8 +121,43 @@ export async function flyCard({
   try {
     await anim.finished;
   } catch {
-    // Animation cancelled (e.g. reset)
+    // Animation cancelled
   }
 
   el.remove();
+}
+
+/**
+ * Animates a golden poker chip flying from a seat to the pot (or pot to winner).
+ */
+export async function flyChip({ fxLayer, fromRect, toRect, duration = 360 }) {
+  if (!fxLayer || !fromRect || !toRect) return;
+  const chip = document.createElement('div');
+  chip.className = 'fx-flying-chip';
+  chip.style.left = `${fromRect.cx - 12}px`;
+  chip.style.top = `${fromRect.cy - 12}px`;
+  fxLayer.appendChild(chip);
+
+  const dx = toRect.cx - fromRect.cx;
+  const dy = toRect.cy - fromRect.cy;
+
+  const anim = chip.animate(
+    [
+      { transform: 'translate3d(0px, 0px, 0px) scale(0.9)', opacity: 0.9 },
+      { transform: `translate3d(${dx * 0.5}px, ${dy * 0.5 - 16}px, 0px) scale(1.08)`, opacity: 1, offset: 0.5 },
+      { transform: `translate3d(${dx}px, ${dy}px, 0px) scale(0.95)`, opacity: 0.25 },
+    ],
+    {
+      duration,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'forwards',
+    }
+  );
+
+  try {
+    await anim.finished;
+  } catch {
+    // ignore
+  }
+  chip.remove();
 }

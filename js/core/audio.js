@@ -67,7 +67,7 @@ class CardTableAudio {
 
     const amp = ctx.createGain();
     amp.gain.setValueAtTime(0.001, now);
-    amp.gain.linearRampToValueAtTime(gain, now + 0.015);
+    amp.gain.linearRampToValueAtTime(gain, now + 0.012);
     amp.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
     osc.connect(amp);
@@ -86,7 +86,6 @@ class CardTableAudio {
   }
 
   playCard() {
-    // Soft felt thump + crisp paper snap
     this._noiseBurst({ duration: 0.05, freq: 1400, q: 0.9, gain: 0.16 });
     this._tone({ freq: 135, duration: 0.07, gain: 0.09, type: 'sine' });
   }
@@ -107,6 +106,26 @@ class CardTableAudio {
   playRob() {
     this._tone({ freq: 587.33, duration: 0.15, gain: 0.06, type: 'triangle', delay: 0 });
     this._tone({ freq: 783.99, duration: 0.24, gain: 0.065, type: 'triangle', delay: 0.08 });
+  }
+
+  playChip() {
+    this._tone({ freq: 2150, duration: 0.06, gain: 0.055, type: 'sine', delay: 0 });
+    this._tone({ freq: 2840, duration: 0.07, gain: 0.045, type: 'sine', delay: 0.035 });
+  }
+
+  playCheck() {
+    this._tone({ freq: 155, duration: 0.055, gain: 0.08, type: 'sine', delay: 0 });
+    this._tone({ freq: 150, duration: 0.055, gain: 0.07, type: 'sine', delay: 0.11 });
+  }
+
+  playFold() {
+    this._noiseBurst({ duration: 0.09, freq: 780, q: 0.7, gain: 0.09 });
+  }
+
+  playAllIn() {
+    this._tone({ freq: 1900, duration: 0.07, gain: 0.05, type: 'sine', delay: 0 });
+    this._tone({ freq: 2400, duration: 0.07, gain: 0.05, type: 'sine', delay: 0.05 });
+    this._tone({ freq: 3100, duration: 0.12, gain: 0.05, type: 'sine', delay: 0.1 });
   }
 
   playVictory() {

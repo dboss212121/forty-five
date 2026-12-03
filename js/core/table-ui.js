@@ -1,0 +1,477 @@
+/**
+ * Shared Multi-Seat Table Renderer & UI Helper (`TableUI`).
+ * Handles:
+ *  - Opponent ring layout (1 to 7 opponents rotated so `mySeat` is always at bottom)
+ *  - Dynamic HUD scoreboard & active turn rings
+ *  - Shared trick arena (2–5 seats) & poker community board
+ *  - Flexible action bar (Robbing, Picking, Burying, Calling Ace, Poker Betting Dock)
+ *  - Hand/Match multi-player summary modal
+ */
+
+import { createCardElement } from './cards.js';
+import { getRelativeRect } from './animator.js';
+
+export class TableUI {
+  constructor() {
+    this.dom = {
+      // Screens
+      homeScreen: document.getElementById('home-screen'),
+      topHud: document.getElementById('top-hud'),
+      tableStage: document.getElementById('table-stage'),
+      tableFelt: document.getElementById('table-felt'),
+
+      // HUD
+      brandSuit: document.getElementById('hud-brand-suit'),
+      brandTitle: document.getElementById('hud-brand-title'),
+      modePill: document.getElementById('mode-pill'),
+      scoreboard: document.getElementById('scoreboard'),
+      btnRules: document.getElementById('btn-rules'),
+      btnMute: document.getElementById('btn-mute'),
+      muteIcon: document.getElementById('mute-icon'),
+      btnLobby: document.getElementById('btn-leave'),
+
+      // Opponents ring
+      opponentsRing: document.getElementById('opponents-ring'),
+
+      // Center Trick Arena
+      trickCenter: document.getElementById('trick-center'),
+      deckStack: document.getElementById('deck-stack'),
+      deckEmblem: document.getElementById('deck-emblem'),
+      trumpPedestal: document.getElementById('trump-pedestal'),
+      trumpCardSlot: document.getElementById('trump-card-slot'),
+      trumpBadge: document.getElementById('trump-badge'),
+      trumpBadgeLabel: document.getElementById('trump-badge-label'),
+      trumpBadgeSuit: document.getElementById('trump-badge-suit'),
+      trickArena: document.getElementById('trick-arena'),
+      trumpOrderStrip: document.getElementById('trump-order-strip'),
+      stripHeading: document.getElementById('strip-heading'),
+      stripRanks: document.getElementById('strip-ranks'),
+      stripFootnote: document.getElementById('strip-footnote'),
+
+      // Center Poker Arena
+      pokerCenter: document.getElementById('poker-center'),
+      pokerStreetPill: document.getElementById('poker-street-pill'),
+      pokerPotPill: document.getElementById('poker-pot-pill'),
+      pokerSidePots: document.getElementById('poker-side-pots'),
+      communityBoard: document.getElementById('community-board'),
+
+      // Banner & Contextual Action Bar
+      tableStatus: document.getElementById('table-status'),
+      actionBar: document.getElementById('action-bar'),
+
+      // Self Seat (Bottom)
+      selfHelperPill: document.getElementById('self-helper-pill'),
+      selfTrickPile: document.getElementById('self-trick-pile'),
+      selfHand: document.getElementById('self-hand'),
+      selfPlate: document.getElementById('self-plate'),
+      selfAvatar: document.getElementById('self-avatar'),
+      selfName: document.getElementById('self-name'),
+      selfDealerChip: document.getElementById('self-dealer-chip'),
+      selfRoleBadge: document.getElementById('self-role-badge'),
+      selfSub: document.getElementById('self-sub'),
+      selfScoreBadge: document.getElementById('self-score-badge'),
+
+      // FX Layer
+      fxLayer: document.getElementById('fx-layer'),
+
+      // Summary Modal
+      summaryModal: document.getElementById('summary-modal'),
+      summaryKicker: document.getElementById('summary-kicker'),
+      summaryTitle: document.getElementById('summary-title'),
+      summaryDesc: document.getElementById('summary-desc'),
+      summaryExtra: document.getElementById('summary-extra'),
+      summaryStandings: document.getElementById('summary-standings'),
+      btnNextHand: document.getElementById('btn-next-hand'),
+      btnBackLobby: document.getElementById('btn-back-lobby'),
+      summaryWait: document.getElementById('summary-wait'),
+
+      // Rules Drawer
+      rulesDrawer: document.getElementById('rules-drawer'),
+      rulesTitle: document.getElementById('rules-title'),
+      rulesBody: document.getElementById('rules-body'),
+    };
+
+    // Map seatIndex -> DOM references for opponent pods
+    this.oppElements = new Map();
+    this.trickSlotElements = new Map();
+    this._bubbleTimers = new Map();
+  }
+
+  setGameHeader({ title, suitIcon, modeText, arenaMode, backLabel, rulesHtml }) {
+    this.dom.brandSuit.textContent = suitIcon || '♠';
+    this.dom.brandTitle.textContent = title || 'CARD PARLOR';
+    this.dom.modePill.textContent = modeText || 'Table';
+    this.dom.tableFelt.dataset.arenaMode = arenaMode || 'trick';
+    this.dom.trickCenter.classList.toggle('hidden', arenaMode !== 'trick');
+    this.dom.pokerCenter.classList.toggle('hidden', arenaMode !== 'poker');
+    if (this.dom.deckEmblem) {
+      this.dom.deckEmblem.textContent = backLabel || '♠';
+    }
+    this.dom.rulesTitle.textContent = `How to Play ${title}`;
+    this.dom.rulesBody.innerHTML = rulesHtml || '';
+  }
+
+  setScoreboardHtml(html) {
+    this.dom.scoreboard.innerHTML = html;
+  }
+
+  setStatus(text) {
+    this.dom.tableStatus.textContent = text;
+  }
+
+  setSelfHelper(text) {
+    if (!text) {
+      this.dom.selfHelperPill.classList.add('hidden');
+      this.dom.selfHelperPill.textContent = '';
+    } else {
+      this.dom.selfHelperPill.textContent = text;
+      this.dom.selfHelperPill.classList.remove('hidden');
+    }
+  }
+
+  setActionBar(contentHtmlOrNode) {
+    this.dom.actionBar.innerHTML = '';
+    if (!contentHtmlOrNode) {
+      this.dom.actionBar.classList.add('hidden');
+      return;
+    }
+    if (typeof contentHtmlOrNode === 'string') {
+      this.dom.actionBar.innerHTML = contentHtmlOrNode;
+    } else {
+      this.dom.actionBar.appendChild(contentHtmlOrNode);
+    }
+    this.dom.actionBar.classList.remove('hidden');
+  }
+
+  clearActionBar() {
+    this.setActionBar(null);
+  }
+
+  /**
+   * Returns opponent seat indices ordered clockwise starting to the left of `mySeat`.
+   */
+  getClockwiseOpponents(seatCount, mySeat) {
+    const opps = [];
+    for (let offset = 1; offset < seatCount; offset++) {
+      opps.push((mySeat + offset) % seatCount);
+    }
+    return opps;
+  }
+
+  /**
+   * Builds opponent seat pods around the top/side arc of the table.
+   */
+  buildSeats({ seatCount, mySeat, names, isPoker = false }) {
+    this.oppElements.clear();
+    this.trickSlotElements.clear();
+    this.dom.opponentsRing.innerHTML = '';
+
+    const opps = this.getClockwiseOpponents(seatCount, mySeat);
+    this.dom.opponentsRing.dataset.oppCount = String(opps.length);
+    this.dom.tableFelt.dataset.seatCount = String(seatCount);
+
+    opps.forEach((seatIndex, slotIdx) => {
+      const pod = document.createElement('div');
+      pod.className = 'seat-pod';
+      pod.dataset.seatIndex = String(seatIndex);
+      pod.dataset.slot = String(slotIdx);
+
+      const initial = (names[seatIndex]?.[0] || 'P').toUpperCase();
+      pod.innerHTML = `
+        <div class="pod-bubble hidden"></div>
+        <div class="seat-plate pod-plate">
+          <div class="seat-avatar">${initial}</div>
+          <div class="seat-meta">
+            <div class="seat-name-row">
+              <span class="seat-name">${names[seatIndex] || `Seat ${seatIndex + 1}`}</span>
+              <span class="dealer-chip hidden" title="Dealer">D</span>
+              <span class="role-badge hidden"></span>
+            </div>
+            <div class="seat-sub-row">
+              <span class="seat-sub"></span>
+              <span class="seat-score-chip"></span>
+            </div>
+          </div>
+        </div>
+        <div class="pod-cards-wrap">
+          <div class="pod-cards"></div>
+          ${!isPoker ? '<div class="trick-pile pod-trick-pile"></div>' : '<div class="pod-bet-pill hidden"></div>'}
+        </div>
+      `;
+
+      this.dom.opponentsRing.appendChild(pod);
+      this.oppElements.set(seatIndex, {
+        pod,
+        bubble: pod.querySelector('.pod-bubble'),
+        plate: pod.querySelector('.pod-plate'),
+        avatar: pod.querySelector('.seat-avatar'),
+        name: pod.querySelector('.seat-name'),
+        dealerChip: pod.querySelector('.dealer-chip'),
+        roleBadge: pod.querySelector('.role-badge'),
+        sub: pod.querySelector('.seat-sub'),
+        scoreChip: pod.querySelector('.seat-score-chip'),
+        cards: pod.querySelector('.pod-cards'),
+        trickPile: pod.querySelector('.pod-trick-pile'),
+        betPill: pod.querySelector('.pod-bet-pill'),
+      });
+    });
+
+    // Build dynamic Trick Arena slots for trick-taking games
+    this.dom.trickArena.innerHTML = '';
+    this.dom.trickArena.dataset.seats = String(seatCount);
+    if (!isPoker) {
+      // Create one trick slot per seat, positioned relative to mySeat (relPos 0 = bottom)
+      for (let seatIndex = 0; seatIndex < seatCount; seatIndex++) {
+        const relPos = (seatIndex - mySeat + seatCount) % seatCount;
+        const slot = document.createElement('div');
+        slot.className = `trick-slot trick-pos-${seatCount}-${relPos}`;
+        slot.dataset.seatIndex = String(seatIndex);
+        this.dom.trickArena.appendChild(slot);
+        this.trickSlotElements.set(seatIndex, slot);
+      }
+    }
+
+    // Toggle self trick pile visibility for poker vs trick-taking
+    this.dom.selfTrickPile.classList.toggle('hidden', isPoker);
+  }
+
+  /**
+   * Updates one seat's visual metadata (works for both self seat and opponent pods).
+   */
+  updateSeatPlate({
+    seatIndex,
+    mySeat,
+    name,
+    subText = '',
+    scoreText = '',
+    isDealer = false,
+    isActiveTurn = false,
+    roleText = '',
+    roleTone = 'gold',
+    dimmed = false,
+    betText = '',
+  }) {
+    if (seatIndex === mySeat) {
+      this.dom.selfName.textContent = name;
+      this.dom.selfAvatar.textContent = (name?.[0] || 'Y').toUpperCase();
+      this.dom.selfSub.textContent = subText;
+      this.dom.selfScoreBadge.textContent = scoreText;
+      this.dom.selfScoreBadge.classList.toggle('hidden', !scoreText);
+      this.dom.selfDealerChip.classList.toggle('hidden', !isDealer);
+      this.dom.selfPlate.classList.toggle('is-active-turn', isActiveTurn);
+      this.dom.selfPlate.classList.toggle('is-dimmed', dimmed);
+      this.dom.selfRoleBadge.textContent = roleText;
+      this.dom.selfRoleBadge.className = `role-badge role-${roleTone}${roleText ? '' : ' hidden'}`;
+      return;
+    }
+
+    const refs = this.oppElements.get(seatIndex);
+    if (!refs) return;
+    refs.name.textContent = name;
+    refs.avatar.textContent = (name?.[0] || 'P').toUpperCase();
+    refs.sub.textContent = subText;
+    refs.scoreChip.textContent = scoreText;
+    refs.scoreChip.classList.toggle('hidden', !scoreText);
+    refs.dealerChip.classList.toggle('hidden', !isDealer);
+    refs.plate.classList.toggle('is-active-turn', isActiveTurn);
+    refs.pod.classList.toggle('is-dimmed', dimmed);
+    refs.roleBadge.textContent = roleText;
+    refs.roleBadge.className = `role-badge role-${roleTone}${roleText ? '' : ' hidden'}`;
+    if (refs.betPill) {
+      refs.betPill.textContent = betText;
+      refs.betPill.classList.toggle('hidden', !betText);
+    }
+  }
+
+  /**
+   * Renders face-down or face-up cards inside an opponent's pod.
+   */
+  renderOpponentCards(seatIndex, cards, { faceUp = false, isTrumpFn = null, highlightIds = null } = {}) {
+    const refs = this.oppElements.get(seatIndex);
+    if (!refs) return;
+    refs.cards.innerHTML = '';
+    const count = cards.length;
+    refs.cards.dataset.count = String(count);
+
+    cards.forEach((card, idx) => {
+      const showFace = faceUp && Boolean(card);
+      const el = createCardElement(showFace ? card : null, {
+        faceUp: showFace,
+        isTrump: showFace && isTrumpFn ? isTrumpFn(card) : false,
+      });
+      const mid = (count - 1) / 2;
+      const offset = idx - mid;
+      el.style.setProperty('--fan-rot', `${offset * 3.5}deg`);
+      el.style.setProperty('--fan-y', `${Math.abs(offset) * 1.5}px`);
+      if (highlightIds && card && highlightIds.has(card.id)) {
+        el.classList.add('is-winning-card');
+      }
+      refs.cards.appendChild(el);
+    });
+  }
+
+  /**
+   * Renders won trick mini-stacks for a seat.
+   */
+  renderTrickPile(seatIndex, mySeat, count) {
+    const container =
+      seatIndex === mySeat
+        ? this.dom.selfTrickPile
+        : this.oppElements.get(seatIndex)?.trickPile;
+    if (!container) return;
+    container.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const stack = document.createElement('div');
+      stack.className = 'trick-mini-stack';
+      const angle = (i % 2 === 0 ? -1 : 1) * (4 + i * 2);
+      const offsetX = i * 3;
+      const offsetY = -i * 2;
+      stack.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${angle}deg)`;
+      container.appendChild(stack);
+    }
+  }
+
+  /**
+   * Displays a floating speech-bubble action tag on an opponent seat (e.g. "Pass", "Raise $40").
+   */
+  showSeatBubble(seatIndex, text, tone = 'neutral', durationMs = 2200) {
+    const refs = this.oppElements.get(seatIndex);
+    if (!refs) return;
+    if (this._bubbleTimers.has(seatIndex)) {
+      clearTimeout(this._bubbleTimers.get(seatIndex));
+    }
+    if (!text) {
+      refs.bubble.classList.add('hidden');
+      return;
+    }
+    refs.bubble.textContent = text;
+    refs.bubble.className = `pod-bubble bubble-${tone}`;
+    if (durationMs > 0) {
+      const t = setTimeout(() => {
+        refs.bubble.classList.add('hidden');
+      }, durationMs);
+      this._bubbleTimers.set(seatIndex, t);
+    }
+  }
+
+  clearAllBubbles() {
+    for (const timer of this._bubbleTimers.values()) clearTimeout(timer);
+    this._bubbleTimers.clear();
+    for (const refs of this.oppElements.values()) {
+      refs.bubble.classList.add('hidden');
+    }
+  }
+
+  getSeatTargetRect(seatIndex, mySeat) {
+    if (seatIndex === mySeat) {
+      return getRelativeRect(this.dom.selfHand, this.dom.fxLayer);
+    }
+    const refs = this.oppElements.get(seatIndex);
+    const el = refs?.cards?.offsetWidth > 0 ? refs.cards : refs?.plate || this.dom.opponentsRing;
+    return getRelativeRect(el, this.dom.fxLayer);
+  }
+
+  getSeatPileRect(seatIndex, mySeat) {
+    if (seatIndex === mySeat) {
+      return getRelativeRect(this.dom.selfTrickPile, this.dom.fxLayer);
+    }
+    const refs = this.oppElements.get(seatIndex);
+    const el = refs?.trickPile || refs?.plate || this.dom.opponentsRing;
+    return getRelativeRect(el, this.dom.fxLayer);
+  }
+
+  getTrickSlotEl(seatIndex) {
+    return this.trickSlotElements.get(seatIndex) || this.dom.trickArena;
+  }
+
+  renderTrumpOrderStrip({ heading = 'TRUMP ORDER', labels = [], footnote = '', topHighlightCount = 3 }) {
+    if (!labels || labels.length === 0) {
+      this.dom.trumpOrderStrip.classList.add('hidden');
+      return;
+    }
+    this.dom.stripHeading.textContent = heading;
+    this.dom.stripRanks.innerHTML = labels
+      .map((lbl, idx) => {
+        const isRed = lbl.includes('♥') || lbl.includes('♦');
+        const top = idx < topHighlightCount;
+        return `<span class="strip-chip${top ? ' is-top3' : ''}${isRed ? ' is-red' : ''}">${lbl}</span>`;
+      })
+      .join('');
+    this.dom.stripFootnote.textContent = footnote;
+    this.dom.trumpOrderStrip.classList.remove('hidden');
+  }
+
+  /**
+   * Opens the shared multi-player hand/match summary modal.
+   */
+  showSummary({
+    kicker,
+    title,
+    desc,
+    extraHtml = '',
+    rows = [], // [{ name, deltaText, deltaTone, totalText, isSelf, badge }]
+    canAdvance = true,
+    nextLabel = 'Deal Next Hand',
+    showBackLobby = false,
+    waitText = 'Waiting for host to deal the next hand…',
+    onNext = null,
+  }) {
+    this.dom.summaryKicker.textContent = kicker;
+    this.dom.summaryTitle.textContent = title;
+    this.dom.summaryDesc.textContent = desc;
+    this.dom.summaryExtra.innerHTML = extraHtml;
+    this.dom.summaryExtra.classList.toggle('hidden', !extraHtml);
+
+    this.dom.summaryStandings.innerHTML = rows
+      .map(
+        (r) => `
+        <div class="standing-row${r.isSelf ? ' is-self' : ''}">
+          <div class="standing-name">
+            <span>${r.name}</span>
+            ${r.badge ? `<span class="standing-badge">${r.badge}</span>` : ''}
+          </div>
+          <div class="standing-nums">
+            ${r.deltaText ? `<span class="standing-delta delta-${r.deltaTone || 'neutral'}">${r.deltaText}</span>` : ''}
+            <span class="standing-total">${r.totalText}</span>
+          </div>
+        </div>
+      `
+      )
+      .join('');
+
+    this.dom.btnNextHand.textContent = nextLabel;
+    this.dom.btnNextHand.classList.toggle('hidden', !canAdvance);
+    this.dom.btnNextHand.onclick = onNext;
+    this.dom.btnBackLobby.classList.toggle('hidden', !showBackLobby);
+    this.dom.summaryWait.textContent = waitText;
+    this.dom.summaryWait.classList.toggle('hidden', canAdvance);
+
+    this.dom.summaryModal.classList.remove('hidden');
+  }
+
+  hideSummary() {
+    this.dom.summaryModal.classList.add('hidden');
+  }
+
+  clearTable() {
+    this.dom.selfHand.innerHTML = '';
+    this.dom.selfTrickPile.innerHTML = '';
+    this.dom.trumpCardSlot.innerHTML = '';
+    this.dom.trumpBadge.classList.add('hidden');
+    this.dom.trumpOrderStrip.classList.add('hidden');
+    this.dom.communityBoard.innerHTML = '';
+    this.dom.pokerSidePots.innerHTML = '';
+    this.clearActionBar();
+    this.clearAllBubbles();
+    this.setSelfHelper('');
+    for (const slot of this.trickSlotElements.values()) {
+      slot.innerHTML = '';
+      slot.classList.remove('is-winner');
+    }
+    for (const refs of this.oppElements.values()) {
+      refs.cards.innerHTML = '';
+      if (refs.trickPile) refs.trickPile.innerHTML = '';
+      if (refs.betPill) refs.betPill.classList.add('hidden');
+    }
+  }
+}

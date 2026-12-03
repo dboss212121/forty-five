@@ -1,4 +1,4 @@
-import { SUIT_META, isTrump, isAceOfHearts } from './rules.js';
+import { SUIT_META } from './deck.js';
 
 /**
  * Crisp SVG path definitions for the four playing card suits.
@@ -24,6 +24,12 @@ const PIP_LAYOUTS = {
   '9': [[28, 14, false], [72, 14, false], [28, 38, false], [72, 38, false], [50, 50, false], [28, 62, true], [72, 62, true], [28, 86, true], [72, 86, true]],
   '10': [[28, 14, false], [72, 14, false], [50, 26, false], [28, 38, false], [72, 38, false], [28, 62, true], [72, 62, true], [50, 74, true], [28, 86, true], [72, 86, true]],
 };
+
+let currentBackLabel = '♠';
+
+export function setCardBackLabel(label) {
+  currentBackLabel = label || '♠';
+}
 
 export function suitSvg(suit, className = 'pip-svg') {
   return `<svg class="${className}" viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[suit]}" fill="currentColor"/></svg>`;
@@ -75,7 +81,7 @@ function renderCardCenter(card) {
   return `<div class="card-center card-center-pips">${pipsHtml}</div>`;
 }
 
-function renderCardBack() {
+function renderCardBack(backLabel = currentBackLabel) {
   return `
     <div class="card-face card-back">
       <div class="card-back-border">
@@ -91,7 +97,7 @@ function renderCardBack() {
             <rect x="8" y="8" width="104" height="160" rx="4" fill="none" stroke="rgba(229,193,118,0.55)" stroke-width="1"/>
             <circle cx="60" cy="88" r="24" fill="#5e1622" stroke="rgba(229,193,118,0.75)" stroke-width="1.2"/>
             <circle cx="60" cy="88" r="18" fill="none" stroke="rgba(229,193,118,0.45)" stroke-width="0.8" stroke-dasharray="2 2"/>
-            <text x="60" y="94" text-anchor="middle" fill="#e8c882" font-family="Georgia, serif" font-size="18" font-weight="700" letter-spacing="1">45</text>
+            <text x="60" y="94" text-anchor="middle" fill="#e8c882" font-family="Georgia, serif" font-size="18" font-weight="700" letter-spacing="1">${backLabel}</text>
           </svg>
         </div>
       </div>
@@ -101,10 +107,18 @@ function renderCardBack() {
 
 /**
  * Creates a full 3D flippable card DOM element.
- * `faceUp`: if false, starts showing the card back (`is-facedown` class).
- * `trumpSuit`: optional, adds subtle trump styling & badge.
+ * Game-agnostic: pass `isTrump: true` for golden trump styling/star badge.
  */
-export function createCardElement(card, { faceUp = true, trumpSuit = null, size = 'normal' } = {}) {
+export function createCardElement(
+  card,
+  {
+    faceUp = true,
+    isTrump = false,
+    trumpTitle = 'Trump Card',
+    size = 'normal',
+    backLabel = currentBackLabel,
+  } = {}
+) {
   const el = document.createElement('div');
   el.className = `card-3d card-size-${size}${faceUp ? '' : ' is-facedown'}`;
 
@@ -116,17 +130,15 @@ export function createCardElement(card, { faceUp = true, trumpSuit = null, size 
 
   const meta = card ? SUIT_META[card.suit] : null;
   const colorClass = meta ? (meta.color === 'red' ? 'suit-red' : 'suit-black') : '';
-  const trump = card && trumpSuit ? isTrump(card, trumpSuit) : false;
-  const ah = card ? isAceOfHearts(card) : false;
 
   const frontHtml = card
     ? `
-      <div class="card-face card-front ${colorClass}${trump ? ' is-trump-card' : ''}">
+      <div class="card-face card-front ${colorClass}${isTrump ? ' is-trump-card' : ''}">
         <div class="card-corner card-corner-tl">
           <span class="corner-rank">${card.rank}</span>
           ${suitSvg(card.suit, 'corner-suit')}
         </div>
-        ${trump ? `<span class="trump-pip-badge" title="${ah ? 'Ace of Hearts — Always 3rd-Best Trump' : 'Trump Card'}">★</span>` : ''}
+        ${isTrump ? `<span class="trump-pip-badge" title="${trumpTitle}">★</span>` : ''}
         ${renderCardCenter(card)}
         <div class="card-corner card-corner-br">
           <span class="corner-rank">${card.rank}</span>
@@ -137,28 +149,25 @@ export function createCardElement(card, { faceUp = true, trumpSuit = null, size 
     `
     : `<div class="card-face card-front"></div>`;
 
-  el.innerHTML = `<div class="card-inner">${frontHtml}${renderCardBack()}</div>`;
+  el.innerHTML = `<div class="card-inner">${frontHtml}${renderCardBack(backLabel)}</div>`;
   return el;
 }
 
 /**
- * Updates the trump highlight badge on an existing card element (e.g. after trump flip).
+ * Updates the trump highlight badge on an existing card element.
  */
-export function setCardTrumpState(el, card, trumpSuit) {
+export function setCardTrumpState(el, { isTrump = false, trumpTitle = 'Trump Card' } = {}) {
   const front = el.querySelector('.card-front');
-  if (!front || !card) return;
-  const trump = trumpSuit ? isTrump(card, trumpSuit) : false;
-  front.classList.toggle('is-trump-card', trump);
+  if (!front) return;
+  front.classList.toggle('is-trump-card', isTrump);
   let badge = front.querySelector('.trump-pip-badge');
-  if (trump && !badge) {
+  if (isTrump && !badge) {
     badge = document.createElement('span');
     badge.className = 'trump-pip-badge';
     badge.textContent = '★';
-    badge.title = isAceOfHearts(card)
-      ? 'Ace of Hearts — Always 3rd-Best Trump'
-      : 'Trump Card';
+    badge.title = trumpTitle;
     front.appendChild(badge);
-  } else if (!trump && badge) {
+  } else if (!isTrump && badge) {
     badge.remove();
   }
 }
