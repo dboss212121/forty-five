@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Forty-Five — Classic Trick-Taking Card Game</title>
   <meta
     name="description"
@@ -50,7 +50,8 @@
       <button class="hud-btn" id="btn-mute" type="button" title="Toggle Sound">
         <span class="hud-btn-icon" id="mute-icon">🔊</span>
       </button>
-      <button class="hud-btn hud-btn-subtle hidden" id="btn-leave" type="button" title="Return to Lobby">
+      <button class="hud-btn hud-btn-subtle hidden" id="btn-leave" type="button" title="Open Lobby">
+        <span class="hud-btn-icon">☰</span>
         <span class="hud-btn-label">Lobby</span>
       </button>
     </div>
@@ -163,6 +164,13 @@
   <!-- Lobby Overlay -->
   <div class="modal-backdrop" id="lobby-modal">
     <div class="modal-card lobby-card">
+      <button
+        class="icon-close lobby-close hidden"
+        id="btn-close-lobby"
+        type="button"
+        aria-label="Close lobby and return to game"
+        title="Return to game"
+      >✕</button>
       <div class="lobby-crest">
         <span class="crest-suits">♠ ♥ ♣ ♦</span>
         <h1>FORTY-FIVE</h1>

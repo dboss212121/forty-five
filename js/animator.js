@@ -37,6 +37,9 @@ export async function flyCard({
   arcLift = 28,
   trumpSuit = null,
   size = 'normal',
+  cardWidth = null,
+  cardHeight = null,
+  keepScale = false,
 }) {
   const el = createCardElement(card, {
     faceUp: startFaceUp,
@@ -45,9 +48,29 @@ export async function flyCard({
   });
   el.classList.add('fx-flying-card');
 
+  // Resolve exact single-card dimensions so container rects (like hand fans) never stretch the card
+  const isCardSized = (r) => {
+    if (!r || !r.width || !r.height) return false;
+    const ratio = r.width / r.height;
+    return ratio >= 0.55 && ratio <= 0.85;
+  };
+
+  let cardW = cardWidth;
+  let cardH = cardHeight;
+  if (!cardW || !cardH) {
+    if (isCardSized(fromRect)) {
+      cardW = fromRect.width;
+      cardH = fromRect.height;
+    } else if (isCardSized(toRect)) {
+      cardW = toRect.width;
+      cardH = toRect.height;
+    } else {
+      cardW = 84;
+      cardH = 118;
+    }
+  }
+
   // Position at starting center
-  const cardW = toRect.width || fromRect.width || 96;
-  const cardH = toRect.height || fromRect.height || 134;
   el.style.width = `${cardW}px`;
   el.style.height = `${cardH}px`;
   el.style.left = `${fromRect.cx - cardW / 2}px`;
@@ -68,15 +91,18 @@ export async function flyCard({
     }, Math.max(40, duration * 0.24));
   }
 
+  const startScale = keepScale ? 1 : 0.96;
+  const midScale = keepScale ? 1 : 1.04;
+
   const anim = el.animate(
     [
       {
-        transform: `translate3d(0px, 0px, 0px) rotate(${startRot}deg) scale(0.94)`,
+        transform: `translate3d(0px, 0px, 0px) rotate(${startRot}deg) scale(${startScale})`,
         filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.38))',
       },
       {
-        transform: `translate3d(${midX}px, ${midY}px, 0px) rotate(${midRot}deg) scale(1.06)`,
-        filter: 'drop-shadow(0 22px 24px rgba(0,0,0,0.45))',
+        transform: `translate3d(${midX}px, ${midY}px, 0px) rotate(${midRot}deg) scale(${midScale})`,
+        filter: 'drop-shadow(0 18px 20px rgba(0,0,0,0.42))',
         offset: 0.48,
       },
       {

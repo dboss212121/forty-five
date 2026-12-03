@@ -70,6 +70,7 @@ const dom = {
 
   // Lobby
   lobbyModal: document.getElementById('lobby-modal'),
+  btnCloseLobby: document.getElementById('btn-close-lobby'),
   inputPlayerName: document.getElementById('input-player-name'),
   segStandard: document.getElementById('seg-standard'),
   segAlternative: document.getElementById('seg-alternative'),
@@ -469,6 +470,7 @@ async function runDealSequence({ hands, turnedCard, robInfo }) {
     { seat: state.dealerIndex, count: 2 },
   ];
 
+  const spreadStep = Math.min(34, deckRect.width * 0.42);
   const dealtCounts = [0, 0];
   for (const pkt of packets) {
     for (let i = 0; i < pkt.count; i++) {
@@ -484,12 +486,15 @@ async function runDealSequence({ hands, turnedCard, robInfo }) {
         fromRect: deckRect,
         toRect: {
           ...targetRect,
-          cx: targetRect.cx + (dealtCounts[seat] - 3) * 34,
+          cx: targetRect.cx + (dealtCounts[seat] - 3) * spreadStep,
         },
         startFaceUp: false,
         endFaceUp: isMe,
         duration: 300,
-        arcLift: isMe ? 24 : 18,
+        arcLift: isMe ? 20 : 14,
+        cardWidth: deckRect.width,
+        cardHeight: deckRect.height,
+        keepScale: true,
       });
 
       await wait(85);
@@ -512,8 +517,11 @@ async function runDealSequence({ hands, turnedCard, robInfo }) {
     startFaceUp: false,
     endFaceUp: true,
     duration: 460,
-    arcLift: 34,
+    arcLift: 28,
     trumpSuit: turnedCard.suit,
+    cardWidth: deckRect.width,
+    cardHeight: deckRect.height,
+    keepScale: true,
   });
 
   state.turnedCard = turnedCard;
@@ -633,6 +641,9 @@ async function animateRobOutcome(playerIndex, action) {
         endFaceUp: false,
         duration: 420,
         arcLift: 24,
+        cardWidth: deckRect.width,
+        cardHeight: deckRect.height,
+        keepScale: true,
       }),
       flyCard({
         fxLayer: dom.fxLayer,
@@ -642,8 +653,11 @@ async function animateRobOutcome(playerIndex, action) {
         startFaceUp: true,
         endFaceUp: isMe,
         duration: 460,
-        arcLift: 36,
+        arcLift: 30,
         trumpSuit: state.trumpSuit,
+        cardWidth: trumpRect.width,
+        cardHeight: trumpRect.height,
+        keepScale: true,
       }),
     ]);
   } else {
@@ -1156,7 +1170,24 @@ dom.btnNextHand.addEventListener('click', async () => {
   await startNewHandAuthoritative();
 });
 
-// Return to Lobby
+// Open Lobby as dismissible overlay while keeping the active game intact
+function openLobbyOverlay() {
+  showLobbyError('');
+  dom.btnCloseLobby.classList.toggle('hidden', state.mode === 'lobby');
+  dom.lobbyModal.classList.remove('hidden');
+}
+
+function closeLobbyOverlay() {
+  if (state.mode === 'lobby') return;
+  if (!dom.hostWaiting.classList.contains('hidden')) {
+    peer.destroy();
+    dom.hostWaiting.classList.add('hidden');
+  }
+  showLobbyError('');
+  dom.lobbyModal.classList.add('hidden');
+}
+
+// Fully return to Lobby (e.g. after match end)
 function returnToLobby() {
   peer.destroy();
   state.mode = 'lobby';
@@ -1166,13 +1197,31 @@ function returnToLobby() {
   dom.hostWaiting.classList.add('hidden');
   dom.summaryModal.classList.add('hidden');
   dom.btnLeave.classList.add('hidden');
+  dom.btnCloseLobby.classList.add('hidden');
   dom.modePill.textContent = 'Lobby';
   dom.lobbyModal.classList.remove('hidden');
   setStatus('Welcome to Forty-Five');
 }
 
-dom.btnLeave.addEventListener('click', returnToLobby);
+dom.btnLeave.addEventListener('click', openLobbyOverlay);
+dom.btnCloseLobby.addEventListener('click', closeLobbyOverlay);
 dom.btnBackLobby.addEventListener('click', returnToLobby);
+
+dom.lobbyModal.addEventListener('click', (e) => {
+  if (e.target === dom.lobbyModal && state.mode !== 'lobby') {
+    closeLobbyOverlay();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!dom.rulesDrawer.classList.contains('hidden')) {
+      dom.rulesDrawer.classList.add('hidden');
+    } else if (!dom.lobbyModal.classList.contains('hidden') && state.mode !== 'lobby') {
+      closeLobbyOverlay();
+    }
+  }
+});
 
 // Rules Drawer & Mute
 dom.btnRules.addEventListener('click', () => {
