@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forty-Five — Classic Trick-Taking Card Game</title>
+  <meta
+    name="description"
+    content="Play Forty-Five (45s), the classic trick-taking card game, on a tactile felt table with fluid 3D card animations, smart AI, and peer-to-peer online multiplayer."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top HUD Bar -->
+  <header class="top-hud" id="top-hud">
+    <div class="hud-left">
+      <div class="brand-mark">
+        <span class="brand-suit">♠</span>
+        <span class="brand-title">FORTY-FIVE</span>
+      </div>
+      <span class="mode-pill" id="mode-pill">Lobby</span>
+    </div>
+
+    <div class="hud-center" id="scoreboard" aria-live="polite">
+      <div class="score-side score-self">
+        <span class="score-name" id="hud-self-name">You</span>
+        <span class="score-value" id="hud-self-score">0</span>
+      </div>
+      <div class="score-divider">
+        <span class="score-target">TO 45</span>
+        <span class="score-tricks" id="hud-tricks">Tricks 0 – 0</span>
+      </div>
+      <div class="score-side score-opp">
+        <span class="score-value" id="hud-opp-score">0</span>
+        <span class="score-name" id="hud-opp-name">Opponent</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button class="hud-btn" id="btn-rules" type="button" title="Rules & Trump Hierarchy">
+        <span class="hud-btn-icon">?</span>
+        <span class="hud-btn-label">Rules</span>
+      </button>
+      <button class="hud-btn" id="btn-mute" type="button" title="Toggle Sound">
+        <span class="hud-btn-icon" id="mute-icon">🔊</span>
+      </button>
+      <button class="hud-btn hud-btn-subtle hidden" id="btn-leave" type="button" title="Return to Lobby">
+        <span class="hud-btn-label">Lobby</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Poker / Card Table Stage -->
+  <main class="table-stage" id="table-stage">
+    <div class="poker-table" id="poker-table">
+      <!-- Outer Mahogany & Leather Rail -->
+      <div class="table-rail">
+        <!-- Inner Emerald Baize Felt -->
+        <div class="table-felt">
+          <div class="felt-pinstripe"></div>
+
+          <!-- Opponent Area (Top) -->
+          <section class="seat-area seat-opponent" aria-label="Opponent seat">
+            <div class="seat-plate" id="opp-plate">
+              <div class="seat-avatar" id="opp-avatar">B</div>
+              <div class="seat-meta">
+                <div class="seat-name-row">
+                  <span class="seat-name" id="opp-name">House Bot</span>
+                  <span class="dealer-chip hidden" id="opp-dealer-chip" title="Dealer">D</span>
+                </div>
+                <span class="seat-sub" id="opp-tricks-label">0 tricks</span>
+              </div>
+            </div>
+
+            <div class="opponent-cards-row">
+              <div class="hand-fan hand-opponent" id="opp-hand"></div>
+              <div class="trick-pile trick-pile-opp" id="opp-trick-pile" title="Opponent's won tricks"></div>
+            </div>
+          </section>
+
+          <!-- Center Arena: Deck, Trump Card, Trick Play Zone -->
+          <section class="table-center" aria-label="Play area">
+            <!-- Left: Deck & Turned Trump -->
+            <div class="deck-cluster">
+              <div class="deck-stack" id="deck-stack" title="Deck">
+                <div class="deck-card-layer l3"></div>
+                <div class="deck-card-layer l2"></div>
+                <div class="deck-card-layer l1"></div>
+              </div>
+              <div class="trump-pedestal">
+                <div class="trump-card-slot" id="trump-card-slot"></div>
+                <div class="trump-badge hidden" id="trump-badge">
+                  <span class="trump-badge-label">TRUMP</span>
+                  <span class="trump-badge-suit" id="trump-badge-suit">♠</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Center: Active Trick Felt -->
+            <div class="trick-arena" id="trick-arena">
+              <div class="trick-slot trick-slot-opp" id="trick-slot-opp"></div>
+              <div class="trick-slot trick-slot-self" id="trick-slot-self"></div>
+            </div>
+
+            <!-- Right: Subtle Trump Hierarchy Quick-Peek -->
+            <div class="trump-order-strip hidden" id="trump-order-strip" aria-label="Trump rank order">
+              <div class="strip-heading">TRUMP ORDER</div>
+              <div class="strip-ranks" id="strip-ranks"></div>
+              <div class="strip-footnote">★ A♥ is always 3rd-best trump</div>
+            </div>
+          </section>
+
+          <!-- Status Banner & Robbing Controls -->
+          <div class="table-banner-wrap">
+            <div class="table-status" id="table-status" aria-live="polite">
+              Welcome to Forty-Five
+            </div>
+            <div class="rob-bar hidden" id="rob-bar">
+              <span class="rob-prompt" id="rob-prompt">Select a card to exchange for the turned trump.</span>
+              <div class="rob-actions">
+                <button class="btn btn-gold btn-sm" id="btn-confirm-rob" type="button" disabled>
+                  Rob Trump
+                </button>
+                <button class="btn btn-ghost btn-sm" id="btn-decline-rob" type="button">
+                  Turn Down
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Player Area (Bottom) -->
+          <section class="seat-area seat-self" aria-label="Your seat">
+            <div class="self-cards-row">
+              <div class="trick-pile trick-pile-self" id="self-trick-pile" title="Your won tricks"></div>
+              <div class="hand-fan hand-self" id="self-hand"></div>
+            </div>
+
+            <div class="seat-plate" id="self-plate">
+              <div class="seat-avatar seat-avatar-self" id="self-avatar">Y</div>
+              <div class="seat-meta">
+                <div class="seat-name-row">
+                  <span class="seat-name" id="self-name">You</span>
+                  <span class="dealer-chip hidden" id="self-dealer-chip" title="Dealer">D</span>
+                </div>
+                <span class="seat-sub" id="self-tricks-label">0 tricks</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Flying Cards Animation Layer -->
+    <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+  </main>
+
+  <!-- Lobby Overlay -->
+  <div class="modal-backdrop" id="lobby-modal">
+    <div class="modal-card lobby-card">
+      <div class="lobby-crest">
+        <span class="crest-suits">♠ ♥ ♣ ♦</span>
+        <h1>FORTY-FIVE</h1>
+        <p class="lobby-subtitle">Classic Irish Trick-Taking • First to 45 Points</p>
+      </div>
+
+      <div class="lobby-form">
+        <div class="field-row">
+          <label class="field-label" for="input-player-name">Your Name</label>
+          <input
+            class="field-input"
+            id="input-player-name"
+            type="text"
+            maxlength="18"
+            placeholder="Player 1"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Scoring System</span>
+          <div class="segmented-control" role="radiogroup" aria-label="Scoring system">
+            <button
+              type="button"
+              class="seg-btn active"
+              id="seg-standard"
+              data-scoring="standard"
+            >
+              <strong>Standard</strong>
+              <span>3–4 tricks = 5 • 5 = 10</span>
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              id="seg-alternative"
+              data-scoring="alternative"
+            >
+              <strong>Alternative</strong>
+              <span>3 = 5 • 4 = 15 • 5 = 25</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby-actions">
+          <button class="btn btn-gold btn-lg" id="btn-play-solo" type="button">
+            Play vs. House Bot
+          </button>
+
+          <div class="lobby-divider"><span>OR PLAY WITH A FRIEND (P2P)</span></div>
+
+          <div class="multiplayer-grid">
+            <button class="btn btn-emerald" id="btn-host-room" type="button">
+              Host Online Table
+            </button>
+
+            <div class="join-group">
+              <input
+                class="field-input code-input"
+                id="input-room-code"
+                type="text"
+                maxlength="6"
+                placeholder="CODE"
+                autocomplete="off"
+              />
+              <button class="btn btn-outline" id="btn-join-room" type="button">
+                Join
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waiting for Friend Panel -->
+        <div class="host-waiting hidden" id="host-waiting">
+          <div class="waiting-code-row">
+            <span class="waiting-label">TABLE CODE</span>
+            <span class="waiting-code" id="waiting-code">-----</span>
+          </div>
+          <p class="waiting-hint">Share this code or invite link with another player:</p>
+          <div class="waiting-actions">
+            <button class="btn btn-gold btn-sm" id="btn-copy-link" type="button">
+              Copy Invite Link
+            </button>
+            <button class="btn btn-ghost btn-sm" id="btn-cancel-host" type="button">
+              Cancel
+            </button>
+          </div>
+        </div>
+
+        <p class="lobby-error hidden" id="lobby-error" role="alert"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hand Summary / Match Winner Overlay -->
+  <div class="modal-backdrop hidden" id="summary-modal">
+    <div class="modal-card summary-card">
+      <div class="summary-kicker" id="summary-kicker">HAND COMPLETE</div>
+      <h2 class="summary-title" id="summary-title">You Won the Hand</h2>
+      <p class="summary-desc" id="summary-desc">4 tricks won • +5 points</p>
+
+      <div class="summary-scores">
+        <div class="summary-score-box">
+          <span class="sum-name" id="sum-self-name">You</span>
+          <span class="sum-pts" id="sum-self-score">5</span>
+        </div>
+        <div class="summary-vs">VS</div>
+        <div class="summary-score-box">
+          <span class="sum-name" id="sum-opp-name">Opponent</span>
+          <span class="sum-pts" id="sum-opp-score">0</span>
+        </div>
+      </div>
+
+      <div class="summary-actions">
+        <button class="btn btn-gold btn-lg" id="btn-next-hand" type="button">
+          Deal Next Hand
+        </button>
+        <button class="btn btn-ghost hidden" id="btn-back-lobby" type="button">
+          Back to Lobby
+        </button>
+      </div>
+      <p class="summary-wait hidden" id="summary-wait">Waiting for host to deal the next hand…</p>
+    </div>
+  </div>
+
+  <!-- Rules & Hierarchy Slide-over Drawer -->
+  <aside class="rules-drawer hidden" id="rules-drawer" aria-label="Forty-Five Rules">
+    <div class="rules-header">
+      <h2>How to Play Forty-Five</h2>
+      <button class="icon-close" id="btn-close-rules" type="button" aria-label="Close rules">✕</button>
+    </div>
+    <div class="rules-body">
+      <section class="rules-section">
+        <h3>The Golden Rule</h3>
+        <p>
+          <strong>"Low in black, high in red."</strong> Spot cards rank differently depending on suit color,
+          and the <strong>Ace of Hearts (A♥)</strong> is <em>always</em> the 3rd-best trump — even when another suit is trump!
+        </p>
+      </section>
+
+      <section class="rules-section">
+        <h3>Trump Hierarchy (Highest → Lowest)</h3>
+        <ul class="rank-list">
+          <li><strong>Spades / Clubs:</strong> 5, J, A♥, A, K, Q, 2, 3, 4, 6, 7, 8, 9, 10</li>
+          <li><strong>Diamonds:</strong> 5, J, A♥, A♦, K, Q, 10, 9, 8, 7, 6, 4, 3, 2</li>
+          <li><strong>Hearts:</strong> 5, J, A♥, K, Q, 10, 9, 8, 7, 6, 4, 3, 2</li>
+        </ul>
+      </section>
+
+      <section class="rules-section">
+        <h3>Plain Suits (Non-Trump)</h3>
+        <ul class="rank-list">
+          <li><strong>Black (♠ ♣):</strong> K, Q, J, A, 2, 3, 4, 5, 6, 7, 8, 9, 10</li>
+          <li><strong>Red (♦ ♥):</strong> K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2, (A♦)</li>
+        </ul>
+      </section>
+
+      <section class="rules-section">
+        <h3>Robbing the Trump</h3>
+        <p>
+          If you hold the <strong>Ace of the trump suit</strong>, you may exchange any card in your hand for the turned-up trump card (or ask the dealer to turn it down). If an <strong>Ace</strong> is turned up, the dealer may discard a card to claim it.
+        </p>
+      </section>
+
+      <section class="rules-section">
+        <h3>Following Suit & Reneging</h3>
+        <p>
+          When a plain suit is led, you must follow that suit <em>or</em> play a trump.
+          When a lower trump is led, you are <strong>never forced</strong> to play the <strong>5 of trump, Jack of trump, or Ace of Hearts</strong> (you may renege and play another card instead).
+        </p>
+      </section>
+
+      <section class="rules-section">
+        <h3>Scoring (First to 45)</h3>
+        <ul class="rank-list">
+          <li><strong>Standard:</strong> 3 or 4 tricks = 5 pts • All 5 tricks = 10 pts</li>
+          <li><strong>Alternative:</strong> 3 tricks = 5 pts • 4 tricks = 15 pts • 5 tricks = 25 pts</li>
+        </ul>
+      </section>
+    </div>
+  </aside>
+
+  <!-- PeerJS for Zero-Backend WebRTC Multiplayer -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
