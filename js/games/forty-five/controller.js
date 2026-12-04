@@ -14,6 +14,7 @@ import {
   cardLabel,
 } from './rules.js';
 import { chooseAiRob, chooseAiCard } from './ai.js';
+import { getFortyFiveAdvice } from './assist.js';
 import { createCardElement, setCardTrumpState } from '../../core/cards.js';
 import { flyCard, getRelativeRect, wait } from '../../core/animator.js';
 import { sound } from '../../core/audio.js';
@@ -242,6 +243,7 @@ export class FortyFiveController {
 
       selfHand.appendChild(el);
     });
+    this.refreshAssist();
   }
 
   renderTrickSlots(winnerSeat = null) {
@@ -286,14 +288,43 @@ export class FortyFiveController {
     wrap.innerHTML = `
       <span class="rob-prompt">${promptText}</span>
       <div class="rob-actions">
-        <button class="btn btn-gold btn-sm" id="ff-confirm-rob" type="button" ${this.state.selectedRobCardId ? '' : 'disabled'}>${confirmLabel}</button>
-        <button class="btn btn-ghost btn-sm" id="ff-decline-rob" type="button">${declineLabel}</button>
+        <button class="btn btn-gold btn-sm" id="ff-confirm-rob" data-assist-action="rob" type="button" ${this.state.selectedRobCardId ? '' : 'disabled'}>${confirmLabel}</button>
+        <button class="btn btn-ghost btn-sm" id="ff-decline-rob" data-assist-action="decline" type="button">${declineLabel}</button>
       </div>
     `;
 
     wrap.querySelector('#ff-confirm-rob').addEventListener('click', () => this.submitRobDecision('rob'));
     wrap.querySelector('#ff-decline-rob').addEventListener('click', () => this.submitRobDecision('decline'));
     this.ui.setActionBar(wrap);
+  }
+
+  refreshAssist() {
+    if (this.destroyed || !this.ui.assistEnabled) {
+      this.ui.clearAssist();
+      return;
+    }
+    const me = this.state.mySeat;
+    const isMyTurn =
+      !this.state.busy &&
+      ((this.state.phase === 'playing' && this.state.currentTurn === me) ||
+        (this.state.phase === 'robbing' && this.state.robInfo?.playerIndex === me));
+
+    if (!isMyTurn) {
+      this.ui.clearAssist();
+      return;
+    }
+
+    const leadCard = this.state.trick.length === 1 ? this.state.trick[0].card : null;
+    const advice = getFortyFiveAdvice({
+      phase: this.state.phase,
+      hand: this.state.hands[me],
+      leadCard,
+      trumpSuit: this.state.trumpSuit,
+      turnedCard: this.state.turnedCard,
+      robInfo: this.state.robInfo,
+      isMyTurn,
+    });
+    this.ui.renderAssist(advice);
   }
 
   async submitRobDecision(action) {

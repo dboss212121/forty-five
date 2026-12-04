@@ -8,6 +8,7 @@ import {
   getLegalPokerActions,
 } from './rules.js';
 import { chooseAiPokerAction } from './ai.js';
+import { getHoldemAdvice } from './assist.js';
 import { createCardElement } from '../../core/cards.js';
 import { flyCard, flyChip, getRelativeRect, wait } from '../../core/animator.js';
 import { sound } from '../../core/audio.js';
@@ -238,6 +239,7 @@ export class HoldemController {
     } else {
       this.ui.setSelfHelper('');
     }
+    this.refreshAssist();
   }
 
   renderCommunityBoard() {
@@ -341,11 +343,11 @@ export class HoldemController {
 
     dock.innerHTML = `
       <div class="poker-dock-main">
-        <button class="btn btn-ghost btn-sm poker-btn-fold" id="pk-fold" type="button">Fold</button>
-        <button class="btn btn-emerald btn-sm poker-btn-call" id="pk-call" type="button">${primaryCallLabel}</button>
+        <button class="btn btn-ghost btn-sm poker-btn-fold" id="pk-fold" data-assist-action="fold" type="button">Fold</button>
+        <button class="btn btn-emerald btn-sm poker-btn-call" id="pk-call" data-assist-action="${legal.canCheck ? 'check' : 'call'}" type="button">${primaryCallLabel}</button>
         ${
           legal.canRaise
-            ? `<button class="btn btn-gold btn-sm poker-btn-raise" id="pk-raise" type="button">${raiseActionWord} $${raiseVal}</button>`
+            ? `<button class="btn btn-gold btn-sm poker-btn-raise" id="pk-raise" data-assist-action="raise" type="button">${raiseActionWord} $${raiseVal}</button>`
             : ''
         }
       </div>
@@ -402,6 +404,63 @@ export class HoldemController {
     }
 
     this.ui.setActionBar(dock);
+    this.refreshAssist(true);
+  }
+
+  refreshAssist(force = false) {
+    if (this.destroyed || !this.ui.assistEnabled) {
+      this.ui.clearAssist();
+      return;
+    }
+
+    const me = this.state.mySeat;
+    const myHole = this.state.holeCards[me] || [];
+    const inLiveHand =
+      ['preflop', 'flop', 'turn', 'river'].includes(this.state.phase) &&
+      !this.state.folded[me] &&
+      !this.state.busted[me] &&
+      myHole.length === 2;
+
+    if (!inLiveHand) {
+      this._lastAssistKey = '';
+      this.ui.clearAssist();
+      return;
+    }
+
+    let activeOpps = 0;
+    for (let s = 0; s < this.playerCount(); s++) {
+      if (s !== me && !this.state.folded[s] && !this.state.busted[s]) activeOpps += 1;
+    }
+    const isMyTurn =
+      !this.state.busy && this.state.currentTurn === me && !this.state.allIn[me];
+
+    const key = [
+      this.state.handNumber,
+      this.state.phase,
+      this.state.communityCards.map((c) => c.id).join(','),
+      activeOpps,
+      this.state.currentBet,
+      this.state.streetBets[me],
+      this.totalPot(),
+      isMyTurn ? '1' : '0',
+    ].join('|');
+
+    if (!force && this._lastAssistKey === key) return;
+    this._lastAssistKey = key;
+
+    const advice = getHoldemAdvice({
+      holeCards: myHole,
+      communityCards: this.state.communityCards,
+      activeOpponents: activeOpps,
+      chips: this.state.chips[me],
+      pot: this.totalPot(),
+      currentBet: this.state.currentBet,
+      playerBet: this.state.streetBets[me],
+      minRaiseIncrement: this.state.minRaiseIncrement,
+      bigBlind: this.state.bigBlind,
+      isMyTurn,
+    });
+    this.ui.renderAssist(advice);
   }
 
   async submitPlayerAction(payload) {

@@ -349,41 +349,123 @@
 }
 
 /* ==========================================================================
-   Multi-Seat Opponent Ring (1 to 7 Opponents)
+   Table Felt Non-Overlapping Layout (Zero Pop-ups Over Your Hand!)
+   ========================================================================== */
+
+.table-felt {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 36px 10px;
+}
+
+.table-felt[data-seat-count='2'] {
+  padding-top: 120px;
+}
+
+.table-felt[data-seat-count='3'],
+.table-felt[data-seat-count='4'],
+.table-felt[data-seat-count='5'] {
+  padding-top: 112px;
+  padding-left: 148px;
+  padding-right: 148px;
+}
+
+.table-felt[data-seat-count='6'],
+.table-felt[data-seat-count='7'],
+.table-felt[data-seat-count='8'] {
+  padding-top: 116px;
+  padding-left: 156px;
+  padding-right: 156px;
+}
+
+.table-center,
+.poker-center {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  align-content: center;
+  justify-content: center;
+}
+
+.table-banner-wrap {
+  width: 100%;
+  flex-shrink: 0;
+  margin-bottom: 6px;
+  z-index: 14;
+}
+
+.seat-self {
+  width: 100%;
+  flex-shrink: 0;
+  z-index: 16;
+  gap: 4px;
+}
+
+/* ==========================================================================
+   True Around-the-Table Oval Opponent Ring (1 to 7 Opponents)
    ========================================================================== */
 
 .opponents-ring {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 10px;
-  flex-wrap: nowrap;
-  z-index: 6;
-  padding-top: 2px;
-}
-
-.opponents-ring[data-opp-count='4'],
-.opponents-ring[data-opp-count='5'] {
-  justify-content: space-around;
-  gap: 6px;
-}
-
-.opponents-ring[data-opp-count='6'],
-.opponents-ring[data-opp-count='7'] {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 8px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
 }
 
 .seat-pod {
-  position: relative;
+  position: absolute;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  pointer-events: auto;
   transition: opacity 0.22s ease;
 }
+
+/* 2-Player (1 Opponent): Top-center */
+.opponents-ring[data-opp-count='1'] .seat-pod[data-slot='0'] { left: 50%; top: 13%; }
+
+/* 3-Player (2 Opponents): Upper-left & Upper-right */
+.opponents-ring[data-opp-count='2'] .seat-pod[data-slot='0'] { left: 19%; top: 20%; }
+.opponents-ring[data-opp-count='2'] .seat-pod[data-slot='1'] { left: 81%; top: 20%; }
+
+/* 4-Player (3 Opponents): Left flank, Top-center, Right flank */
+.opponents-ring[data-opp-count='3'] .seat-pod[data-slot='0'] { left: 10%; top: 46%; }
+.opponents-ring[data-opp-count='3'] .seat-pod[data-slot='1'] { left: 50%; top: 11%; }
+.opponents-ring[data-opp-count='3'] .seat-pod[data-slot='2'] { left: 90%; top: 46%; }
+
+/* 5-Player (4 Opponents — Classic Sheepshead!): Left, Upper-left, Upper-right, Right */
+.opponents-ring[data-opp-count='4'] .seat-pod[data-slot='0'] { left: 10%; top: 48%; }
+.opponents-ring[data-opp-count='4'] .seat-pod[data-slot='1'] { left: 31%; top: 12%; }
+.opponents-ring[data-opp-count='4'] .seat-pod[data-slot='2'] { left: 69%; top: 12%; }
+.opponents-ring[data-opp-count='4'] .seat-pod[data-slot='3'] { left: 90%; top: 48%; }
+
+/* 6-Player (5 Opponents — 6-Max Hold'em!): Lower-left, Upper-left, Top, Upper-right, Lower-right */
+.opponents-ring[data-opp-count='5'] .seat-pod[data-slot='0'] { left: 10%; top: 55%; }
+.opponents-ring[data-opp-count='5'] .seat-pod[data-slot='1'] { left: 18%; top: 19%; }
+.opponents-ring[data-opp-count='5'] .seat-pod[data-slot='2'] { left: 50%; top: 10%; }
+.opponents-ring[data-opp-count='5'] .seat-pod[data-slot='3'] { left: 82%; top: 19%; }
+.opponents-ring[data-opp-count='5'] .seat-pod[data-slot='4'] { left: 90%; top: 55%; }
+
+/* 7-Player (6 Opponents) */
+.opponents-ring[data-opp-count='6'] .seat-pod[data-slot='0'] { left: 10%; top: 56%; }
+.opponents-ring[data-opp-count='6'] .seat-pod[data-slot='1'] { left: 12%; top: 26%; }
+.opponents-ring[data-opp-count='6'] .seat-pod[data-slot='2'] { left: 36%; top: 10%; }
+.opponents-ring[data-opp-count='6'] .seat-pod[data-slot='3'] { left: 64%; top: 10%; }
+.opponents-ring[data-opp-count='6'] .seat-pod[data-slot='4'] { left: 88%; top: 26%; }
+.opponents-ring[data-opp-count='6'] .seat-pod[data-slot='5'] { left: 90%; top: 56%; }
+
+/* 8-Player (7 Opponents — Full Ring Hold'em!) */
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='0'] { left: 10%; top: 58%; }
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='1'] { left: 10%; top: 32%; }
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='2'] { left: 26%; top: 12%; }
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='3'] { left: 50%; top: 9%; }
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='4'] { left: 74%; top: 12%; }
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='5'] { left: 90%; top: 32%; }
+.opponents-ring[data-opp-count='7'] .seat-pod[data-slot='6'] { left: 90%; top: 58%; }
 
 .seat-pod.is-dimmed,
 .seat-plate.is-dimmed {
@@ -446,8 +528,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 6px;
+  min-height: 38px;
 }
 
 .pod-cards {
@@ -456,19 +538,19 @@
   justify-content: center;
 }
 
-/* 1 opponent (2P): generous card backs like classic 45s */
+/* 1 opponent (2P): classic Forty-Five size */
 .opponents-ring[data-opp-count='1'] .pod-cards .card-3d {
-  width: calc(var(--card-w) * 0.7);
-  height: calc(var(--card-h) * 0.7);
-  margin-left: calc(var(--card-w) * -0.25);
+  width: calc(var(--card-w) * 0.66);
+  height: calc(var(--card-h) * 0.66);
+  margin-left: calc(var(--card-w) * -0.24);
 }
 
 /* 2–3 opponents (3–4P) */
 .opponents-ring[data-opp-count='2'] .pod-cards .card-3d,
 .opponents-ring[data-opp-count='3'] .pod-cards .card-3d {
-  width: calc(var(--card-w) * 0.52);
-  height: calc(var(--card-h) * 0.52);
-  margin-left: calc(var(--card-w) * -0.26);
+  width: calc(var(--card-w) * 0.48);
+  height: calc(var(--card-h) * 0.48);
+  margin-left: calc(var(--card-w) * -0.25);
 }
 
 /* 4+ opponents (5–8P) */
@@ -476,16 +558,16 @@
 .opponents-ring[data-opp-count='5'] .pod-cards .card-3d,
 .opponents-ring[data-opp-count='6'] .pod-cards .card-3d,
 .opponents-ring[data-opp-count='7'] .pod-cards .card-3d {
-  width: calc(var(--card-w) * 0.42);
-  height: calc(var(--card-h) * 0.42);
+  width: calc(var(--card-w) * 0.4);
+  height: calc(var(--card-h) * 0.4);
   margin-left: calc(var(--card-w) * -0.22);
 }
 
-/* When showdown reveals opponent cards in Hold'em, keep them easy to read */
+/* When showdown reveals opponent cards in Hold'em, keep them readable */
 .table-felt[data-arena-mode='poker'] .pod-cards .card-3d {
-  width: clamp(36px, 4.4vw, 54px);
-  height: calc(clamp(36px, 4.4vw, 54px) * 1.4);
-  margin-left: -10px;
+  width: clamp(34px, 4vw, 50px);
+  height: calc(clamp(34px, 4vw, 50px) * 1.4);
+  margin-left: -8px;
 }
 
 .pod-cards .card-3d:first-child {
@@ -497,8 +579,8 @@
 }
 
 .pod-trick-pile {
-  width: calc(var(--card-w) * 0.38);
-  height: calc(var(--card-h) * 0.38);
+  width: calc(var(--card-w) * 0.34);
+  height: calc(var(--card-h) * 0.34);
 }
 
 .pod-trick-pile .trick-mini-stack {
@@ -508,30 +590,30 @@
 }
 
 .pod-bet-pill {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(15, 11, 8, 0.85);
+  background: rgba(15, 11, 8, 0.88);
   border: 1px solid var(--gold);
   color: var(--gold-bright);
   white-space: nowrap;
 }
 
-/* Action Speech Bubble */
+/* Action Speech Bubble (tightly anchored to pod, never overlapping hand) */
 .pod-bubble {
   position: absolute;
-  top: -22px;
+  bottom: -14px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
   white-space: nowrap;
   z-index: 20;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  animation: popIn 0.2s ease-out;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  animation: popIn 0.18s ease-out;
 }
 
 .bubble-gold {
@@ -552,7 +634,7 @@
 }
 
 .bubble-neutral {
-  background: rgba(20, 17, 15, 0.92);
+  background: rgba(20, 17, 15, 0.94);
   color: var(--text-muted);
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
@@ -560,7 +642,7 @@
 @keyframes popIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 6px) scale(0.9);
+    transform: translate(-50%, 4px) scale(0.9);
   }
   to {
     opacity: 1;
@@ -573,8 +655,8 @@
    ========================================================================== */
 
 .trick-arena {
-  width: calc(var(--card-w) * 2.5);
-  height: calc(var(--card-h) * 1.32);
+  width: calc(var(--card-w) * 2.35);
+  height: calc(var(--card-h) * 1.24);
 }
 
 .trick-slot .card-3d {
@@ -588,28 +670,28 @@
 
 /* 3-Player Trick Slots */
 .trick-pos-3-0 { transform: translate(0%, 22%) rotate(2deg); z-index: 4; }
-.trick-pos-3-1 { transform: translate(-56%, -14%) rotate(-8deg); z-index: 2; }
-.trick-pos-3-2 { transform: translate(56%, -14%) rotate(8deg); z-index: 3; }
+.trick-pos-3-1 { transform: translate(-54%, -14%) rotate(-8deg); z-index: 2; }
+.trick-pos-3-2 { transform: translate(54%, -14%) rotate(8deg); z-index: 3; }
 
 /* 4-Player Trick Slots */
 .trick-pos-4-0 { transform: translate(0%, 24%) rotate(2deg); z-index: 5; }
-.trick-pos-4-1 { transform: translate(-64%, 2%) rotate(-9deg); z-index: 2; }
+.trick-pos-4-1 { transform: translate(-62%, 2%) rotate(-9deg); z-index: 2; }
 .trick-pos-4-2 { transform: translate(0%, -22%) rotate(-2deg); z-index: 3; }
-.trick-pos-4-3 { transform: translate(64%, 2%) rotate(9deg); z-index: 4; }
+.trick-pos-4-3 { transform: translate(62%, 2%) rotate(9deg); z-index: 4; }
 
 /* 5-Player Trick Slots (Sheepshead!) */
 .trick-arena[data-seats='5'] .trick-slot,
 .trick-arena[data-seats='4'] .trick-slot,
 .trick-arena[data-seats='3'] .trick-slot {
-  width: calc(var(--card-w) * 0.86);
-  height: calc(var(--card-h) * 0.86);
+  width: calc(var(--card-w) * 0.82);
+  height: calc(var(--card-h) * 0.82);
 }
 
-.trick-pos-5-0 { transform: translate(0%, 26%) rotate(1deg); z-index: 6; }
-.trick-pos-5-1 { transform: translate(-74%, 6%) rotate(-10deg); z-index: 2; }
-.trick-pos-5-2 { transform: translate(-38%, -22%) rotate(-5deg); z-index: 3; }
-.trick-pos-5-3 { transform: translate(38%, -22%) rotate(5deg); z-index: 4; }
-.trick-pos-5-4 { transform: translate(74%, 6%) rotate(10deg); z-index: 5; }
+.trick-pos-5-0 { transform: translate(0%, 24%) rotate(1deg); z-index: 6; }
+.trick-pos-5-1 { transform: translate(-70%, 6%) rotate(-10deg); z-index: 2; }
+.trick-pos-5-2 { transform: translate(-36%, -22%) rotate(-5deg); z-index: 3; }
+.trick-pos-5-3 { transform: translate(36%, -22%) rotate(5deg); z-index: 4; }
+.trick-pos-5-4 { transform: translate(70%, 6%) rotate(10deg); z-index: 5; }
 
 /* ==========================================================================
    Texas Hold'em Poker Center Board & Betting Dock
@@ -676,12 +758,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(5px, 1vw, 12px);
+  gap: clamp(5px, 0.9vw, 10px);
 }
 
 .board-slot {
-  width: calc(var(--card-w) * 0.9);
-  height: calc(var(--card-h) * 0.9);
+  width: calc(var(--card-w) * 0.84);
+  height: calc(var(--card-h) * 0.84);
   border-radius: var(--card-radius);
   border: 1.5px dashed rgba(217, 181, 108, 0.24);
   background: rgba(0, 0, 0, 0.14);
@@ -722,49 +804,49 @@
 }
 
 .poker-dock {
-  width: min(440px, 100%);
+  width: min(430px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 14px;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 13px;
   background: rgba(14, 11, 9, 0.94);
   border: 1px solid rgba(217, 181, 108, 0.5);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52);
 }
 
 .poker-dock-main {
   display: grid;
   grid-template-columns: 0.85fr 1.15fr 1.2fr;
-  gap: 8px;
+  gap: 7px;
 }
 
 .poker-dock-main .btn {
-  padding: 10px 8px;
-  font-size: 0.82rem;
+  padding: 9px 7px;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
 .poker-dock-slider-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .poker-presets {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 5px;
 }
 
 .preset-chip {
-  padding: 5px 4px;
+  padding: 4px 4px;
   border-radius: 7px;
   border: 1px solid rgba(217, 181, 108, 0.3);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-main);
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -782,7 +864,7 @@
 .poker-range {
   width: 100%;
   accent-color: var(--gold);
-  height: 22px;
+  height: 20px;
   cursor: pointer;
 }
 
@@ -792,8 +874,8 @@
   font-weight: 600;
   padding: 2px 11px;
   border-radius: 999px;
-  background: rgba(12, 26, 18, 0.8);
-  border: 1px solid rgba(217, 181, 108, 0.32);
+  background: rgba(12, 26, 18, 0.84);
+  border: 1px solid rgba(217, 181, 108, 0.34);
   color: var(--gold-bright);
   text-align: center;
 }
@@ -814,6 +896,234 @@
 .call-partner-bar .call-actions {
   flex-wrap: wrap;
   justify-content: center;
+}
+
+/* ==========================================================================
+   Assisted Play Coach Toggle, Floating Panel & Card/Button Recommendations
+   ========================================================================== */
+
+.hud-btn-assist.is-active {
+  background: linear-gradient(180deg, rgba(35, 132, 84, 0.92), rgba(20, 86, 54, 0.95));
+  border-color: #79f2b6;
+  color: #ecfff5;
+  box-shadow: 0 0 14px rgba(100, 232, 166, 0.35);
+}
+
+.assist-panel {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  width: min(312px, calc(100vw - 32px));
+  max-height: calc(100vh - 240px);
+  max-height: calc(100dvh - 240px);
+  z-index: 44;
+  border-radius: 14px;
+  background: rgba(15, 22, 18, 0.94);
+  border: 1px solid rgba(114, 232, 174, 0.52);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(164, 255, 210, 0.14);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.assist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: linear-gradient(90deg, rgba(26, 94, 62, 0.55) 0%, rgba(16, 48, 34, 0.45) 100%);
+  border-bottom: 1px solid rgba(114, 232, 174, 0.22);
+  cursor: pointer;
+}
+
+.assist-panel.is-collapsed .assist-header {
+  border-bottom: none;
+}
+
+.assist-panel.is-collapsed .assist-body {
+  display: none;
+}
+
+.assist-header-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.assist-badge {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(114, 232, 174, 0.22);
+  color: #8cf7c2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.assist-headline {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f4fff9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assist-collapse-btn {
+  background: transparent;
+  border: none;
+  color: #9beac2;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.assist-body {
+  padding: 10px 12px 11px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.assist-reason {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: #d8ece1;
+}
+
+/* Hold'em Equity Bar */
+.assist-odds {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.odds-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: #c8e6d7;
+}
+
+.odds-stats-row strong {
+  color: #79f2b6;
+  font-size: 0.84rem;
+}
+
+.pot-odds-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(217, 181, 108, 0.18);
+  color: var(--gold-bright);
+}
+
+.odds-bar-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: visible;
+}
+
+.odds-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #27a467, #79f2b6);
+  transition: width 0.25s ease;
+}
+
+.odds-bar-marker {
+  position: absolute;
+  top: -3px;
+  width: 2.5px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 6px rgba(240, 211, 148, 0.85);
+}
+
+/* Hold'em Exhaustive Threats List */
+.assist-threats {
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.threat-heading {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  margin-bottom: 5px;
+}
+
+.threat-list {
+  margin: 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.threat-list li {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #e6dfd2;
+}
+
+.threat-list li strong {
+  color: #ffb8be;
+}
+
+.threat-list li span {
+  color: var(--text-muted);
+}
+
+/* Recommended Card Highlight in Hand */
+.hand-self .card-3d.is-recommended {
+  transform: translateY(calc(var(--fan-y, 0px) - 14px)) rotate(var(--fan-rot, 0deg));
+  z-index: 22;
+}
+
+.hand-self .card-3d.is-recommended .card-front {
+  box-shadow:
+    0 0 0 2.5px #6df0b0,
+    0 0 20px rgba(109, 240, 176, 0.65),
+    0 12px 22px rgba(0, 0, 0, 0.48);
+}
+
+.rec-tag {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #74f5b6, #28a66a);
+  color: #072214;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* Recommended Action Button Glow */
+.is-recommended-btn {
+  box-shadow:
+    0 0 0 2px #74f5b6,
+    0 0 16px rgba(116, 245, 182, 0.55) !important;
 }
 
 /* ==========================================================================
@@ -952,7 +1262,7 @@
 }
 
 /* ==========================================================================
-   Mobile Phone Optimizations for Home Screen, Multi-Seat & Poker
+   Mobile Phone Optimizations (Oval Portrait Seating + Non-Overlapping Hand)
    ========================================================================== */
 
 @media (max-width: 820px) {
@@ -962,6 +1272,16 @@
 
   .home-toolbar {
     grid-template-columns: 1fr;
+  }
+
+  .table-felt[data-seat-count='3'],
+  .table-felt[data-seat-count='4'],
+  .table-felt[data-seat-count='5'],
+  .table-felt[data-seat-count='6'],
+  .table-felt[data-seat-count='7'],
+  .table-felt[data-seat-count='8'] {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }
 
@@ -1002,58 +1322,129 @@
     font-size: 0.62rem;
   }
 
-  /* Clean Grid Layout for Multi-Seat Opponent Pods on Portrait Phones */
-  .opponents-ring {
-    gap: 5px;
-  }
-
-  .opponents-ring[data-opp-count='3'] {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
-    align-items: start;
-  }
-
-  .opponents-ring[data-opp-count='4'] {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Compact HUD buttons so 4 buttons (Assist, Rules, Mute, Lobby) fit smoothly on 360px phones */
+  .hud-right {
     gap: 4px;
-    align-items: start;
   }
 
-  .opponents-ring[data-opp-count='5'],
-  .opponents-ring[data-opp-count='6'] {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px 5px;
-    align-items: start;
+  .hud-btn {
+    width: 32px;
+    height: 32px;
   }
 
-  .opponents-ring[data-opp-count='7'] {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px 4px;
-    align-items: start;
+  /* Mobile Assist Panel: Docked cleanly below Top HUD — NEVER touches your hand! */
+  body.assist-is-visible .table-stage {
+    padding-top: calc(92px + env(safe-area-inset-top, 0px));
   }
 
-  .opponents-ring[data-opp-count='3'] .seat-pod,
-  .opponents-ring[data-opp-count='4'] .seat-pod,
-  .opponents-ring[data-opp-count='5'] .seat-pod,
-  .opponents-ring[data-opp-count='6'] .seat-pod,
-  .opponents-ring[data-opp-count='7'] .seat-pod {
-    width: 100%;
-    max-width: none;
-    gap: 3px;
+  body.assist-is-visible .poker-table {
+    height: calc(100vh - 98px);
+    height: calc(100dvh - 98px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
+  .assist-panel {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 32dvh;
+    border-radius: 12px;
+  }
+
+  .assist-header {
+    padding: 7px 10px;
+  }
+
+  .assist-headline {
+    font-size: 0.74rem;
+  }
+
+  .assist-body {
+    padding: 8px 10px 9px;
+    gap: 6px;
+  }
+
+  .assist-reason {
+    font-size: 0.72rem;
+  }
+
+  .hand-self .card-3d.is-recommended {
+    transform: translateY(calc(var(--fan-y, 0px) - 9px)) rotate(var(--fan-rot, 0deg));
+  }
+
+  .rec-tag {
+    top: -8px;
+    font-size: 0.52rem;
+  }
+
+  /* Portrait Stadium-Oval Felt Clearance */
+  .table-felt {
+    padding: 10px 8px 6px !important;
+  }
+
+  .table-felt[data-seat-count='2'] {
+    padding-top: 92px !important;
+  }
+
+  .table-felt[data-seat-count='3'],
+  .table-felt[data-seat-count='4'],
+  .table-felt[data-seat-count='5'] {
+    padding-top: 126px !important;
+  }
+
+  .table-felt[data-seat-count='6'],
+  .table-felt[data-seat-count='7'],
+  .table-felt[data-seat-count='8'] {
+    padding-top: 146px !important;
+  }
+
+  /* Portrait Stadium-Oval Perimeter Seating (Always Above Center/Hand Zone!) */
+  .opponents-ring[data-opp-count='1'] .seat-pod[data-slot='0'] { left: 50%; top: 10%; }
+
+  .opponents-ring[data-opp-count='2'] .seat-pod[data-slot='0'] { left: 22%; top: 12%; }
+  .opponents-ring[data-opp-count='2'] .seat-pod[data-slot='1'] { left: 78%; top: 12%; }
+
+  .opponents-ring[data-opp-count='3'] .seat-pod[data-slot='0'] { left: 17%; top: 24%; }
+  .opponents-ring[data-opp-count='3'] .seat-pod[data-slot='1'] { left: 50%; top: 8%; }
+  .opponents-ring[data-opp-count='3'] .seat-pod[data-slot='2'] { left: 83%; top: 24%; }
+
+  /* 5-Handed Sheepshead around the portrait oval */
+  .opponents-ring[data-opp-count='4'] .seat-pod[data-slot='0'] { left: 16%; top: 25%; }
+  .opponents-ring[data-opp-count='4'] .seat-pod[data-slot='1'] { left: 32%; top: 8%; }
+  .opponents-ring[data-opp-count='4'] .seat-pod[data-slot='2'] { left: 68%; top: 8%; }
+  .opponents-ring[data-opp-count='4'] .seat-pod[data-slot='3'] { left: 84%; top: 25%; }
+
+  /* 6-Max Hold'em around the portrait oval */
+  .opponents-ring[data-opp-count='5'] .seat-pod[data-slot='0'] { left: 16%; top: 28%; }
+  .opponents-ring[data-opp-count='5'] .seat-pod[data-slot='1'] { left: 18%; top: 13%; }
+  .opponents-ring[data-opp-count='5'] .seat-pod[data-slot='2'] { left: 50%; top: 7%; }
+  .opponents-ring[data-opp-count='5'] .seat-pod[data-slot='3'] { left: 82%; top: 13%; }
+  .opponents-ring[data-opp-count='5'] .seat-pod[data-slot='4'] { left: 84%; top: 28%; }
+
+  /* 7-Player around the portrait oval */
+  .opponents-ring[data-opp-count='6'] .seat-pod[data-slot='0'] { left: 15%; top: 30%; }
+  .opponents-ring[data-opp-count='6'] .seat-pod[data-slot='1'] { left: 15%; top: 16%; }
+  .opponents-ring[data-opp-count='6'] .seat-pod[data-slot='2'] { left: 35%; top: 7%; }
+  .opponents-ring[data-opp-count='6'] .seat-pod[data-slot='3'] { left: 65%; top: 7%; }
+  .opponents-ring[data-opp-count='6'] .seat-pod[data-slot='4'] { left: 85%; top: 16%; }
+  .opponents-ring[data-opp-count='6'] .seat-pod[data-slot='5'] { left: 85%; top: 30%; }
+
+  /* 8-Player Full Ring around the portrait oval */
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='0'] { left: 15%; top: 31%; }
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='1'] { left: 15%; top: 18%; }
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='2'] { left: 28%; top: 7%; }
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='3'] { left: 50%; top: 6%; }
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='4'] { left: 72%; top: 7%; }
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='5'] { left: 85%; top: 18%; }
+  .opponents-ring[data-opp-count='7'] .seat-pod[data-slot='6'] { left: 85%; top: 31%; }
+
+  /* Compact Opponent Pods on Portrait Phones */
   .opponents-ring[data-opp-count='3'] .pod-plate,
   .opponents-ring[data-opp-count='4'] .pod-plate,
   .opponents-ring[data-opp-count='5'] .pod-plate,
   .opponents-ring[data-opp-count='6'] .pod-plate,
   .opponents-ring[data-opp-count='7'] .pod-plate {
-    width: 100%;
-    justify-content: center;
-    padding: 3px 5px;
+    padding: 3px 7px;
     gap: 3px;
     border-radius: 10px;
   }
@@ -1064,26 +1455,6 @@
   .opponents-ring[data-opp-count='6'] .seat-avatar,
   .opponents-ring[data-opp-count='7'] .seat-avatar {
     display: none;
-  }
-
-  .opponents-ring[data-opp-count='3'] .seat-meta,
-  .opponents-ring[data-opp-count='4'] .seat-meta,
-  .opponents-ring[data-opp-count='5'] .seat-meta,
-  .opponents-ring[data-opp-count='6'] .seat-meta,
-  .opponents-ring[data-opp-count='7'] .seat-meta {
-    align-items: center;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .opponents-ring[data-opp-count='3'] .seat-name-row,
-  .opponents-ring[data-opp-count='4'] .seat-name-row,
-  .opponents-ring[data-opp-count='5'] .seat-name-row,
-  .opponents-ring[data-opp-count='6'] .seat-name-row,
-  .opponents-ring[data-opp-count='7'] .seat-name-row {
-    gap: 3px;
-    max-width: 100%;
-    justify-content: center;
   }
 
   .opponents-ring[data-opp-count='3'] .seat-name,
@@ -1104,21 +1475,19 @@
     display: none;
   }
 
-  /* Anchor action bubbles cleanly over the pod's bottom card zone so they never clip the top rail */
-  .pod-bubble {
-    top: auto;
-    bottom: 2px;
-    font-size: 0.6rem;
-    padding: 1px 7px;
-  }
-
   .pod-cards-wrap {
-    min-height: 26px;
+    min-height: 24px;
     gap: 3px;
   }
 
   .pod-bet-pill {
-    font-size: 0.62rem;
+    font-size: 0.6rem;
+    padding: 1px 5px;
+  }
+
+  .pod-bubble {
+    bottom: -11px;
+    font-size: 0.58rem;
     padding: 1px 6px;
   }
 
@@ -1127,15 +1496,15 @@
   .opponents-ring[data-opp-count='5'] .pod-cards .card-3d,
   .opponents-ring[data-opp-count='6'] .pod-cards .card-3d,
   .opponents-ring[data-opp-count='7'] .pod-cards .card-3d {
-    width: 22px;
-    height: 31px;
-    margin-left: -13px;
-    border-radius: 4px;
+    width: 20px;
+    height: 28px;
+    margin-left: -12px;
+    border-radius: 3px;
   }
 
   .table-felt[data-arena-mode='poker'] .pod-cards .card-3d {
-    width: 26px;
-    height: 36px;
+    width: 24px;
+    height: 34px;
     margin-left: -6px;
   }
 
@@ -1143,14 +1512,21 @@
     font-size: 9px;
   }
 
-  /* Compact 5-card community board so all 5 cards fit side-by-side on 360px phones */
+  /* Keep Self Trick Pile clear of player's hand cards on mobile */
+  .trick-pile-self {
+    left: 4px;
+    top: auto;
+    bottom: -34px;
+  }
+
+  /* Compact 5-card community board */
   .community-board {
     gap: 4px;
   }
 
   .board-slot {
-    width: clamp(50px, 16vw, 66px);
-    height: calc(clamp(50px, 16vw, 66px) * 1.4);
+    width: clamp(48px, 15.5vw, 64px);
+    height: calc(clamp(48px, 15.5vw, 64px) * 1.4);
   }
 
   .board-slot .corner-rank {
@@ -1161,19 +1537,19 @@
     display: none;
   }
 
-  /* Compact 5-seat trick arena on mobile */
+  /* Compact multi-seat trick arena on mobile */
   .trick-arena[data-seats='5'],
   .trick-arena[data-seats='4'],
   .trick-arena[data-seats='3'] {
-    width: calc(var(--card-w) * 2.15);
-    height: calc(var(--card-h) * 1.15);
+    width: calc(var(--card-w) * 2.1);
+    height: calc(var(--card-h) * 1.12);
   }
 
   .trick-arena[data-seats='5'] .trick-slot,
   .trick-arena[data-seats='4'] .trick-slot,
   .trick-arena[data-seats='3'] .trick-slot {
-    width: calc(var(--card-w) * 0.72);
-    height: calc(var(--card-h) * 0.72);
+    width: calc(var(--card-w) * 0.7);
+    height: calc(var(--card-h) * 0.7);
   }
 
   .trick-pos-5-1 { transform: translate(-66%, 4%) rotate(-9deg); }
@@ -1196,7 +1572,22 @@
     margin-left: calc(var(--card-w) * -0.54);
   }
 
-  /* Segmented controls with 3 or 4 items stay crisp on phones */
+  /* Compact bottom status & dock so self-hand ALWAYS stays 100% uncovered */
+  .table-banner-wrap {
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+
+  .poker-dock {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .poker-dock-main .btn {
+    padding: 8px 6px;
+    font-size: 0.76rem;
+  }
+
   .segmented-control.cols-3 {
     gap: 5px;
   }
@@ -1205,14 +1596,5 @@
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
   }
-
-  .poker-dock {
-    padding: 7px 9px;
-    gap: 6px;
-  }
-
-  .poker-dock-main .btn {
-    padding: 9px 6px;
-    font-size: 0.78rem;
-  }
 }
+

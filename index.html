@@ -14,8 +14,8 @@
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="css/styles.css?v=2" />
-  <link rel="stylesheet" href="css/parlor.css?v=2" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/parlor.css?v=4" />
 </head>
 <body>
   <!-- ====================================================================== -->
@@ -81,6 +81,10 @@
     <div class="hud-center" id="scoreboard" aria-live="polite"></div>
 
     <div class="hud-right">
+      <button class="hud-btn hud-btn-assist" id="btn-assist" type="button" aria-pressed="false" title="Toggle Assisted Play Coach">
+        <span class="hud-btn-icon">✦</span>
+        <span class="hud-btn-label">Assist</span>
+      </button>
       <button class="hud-btn" id="btn-rules" type="button" title="Rules & Reference">
         <span class="hud-btn-icon">?</span>
         <span class="hud-btn-label">Rules</span>
@@ -310,6 +314,24 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- ASSISTED PLAY COACH POPUP (Docked Top/Right — Never Covers Your Hand!) -->
+  <!-- ====================================================================== -->
+  <aside class="assist-panel hidden" id="assist-panel" aria-live="polite" aria-label="Assisted Play Coach">
+    <div class="assist-header" id="assist-header">
+      <div class="assist-header-left">
+        <span class="assist-badge" id="assist-badge">ASSIST</span>
+        <strong class="assist-headline" id="assist-headline">Coach Active</strong>
+      </div>
+      <button class="assist-collapse-btn" id="btn-assist-collapse" type="button" aria-label="Expand or collapse coach details" title="Expand / Collapse">▾</button>
+    </div>
+    <div class="assist-body" id="assist-body">
+      <p class="assist-reason" id="assist-reason"></p>
+      <div class="assist-odds hidden" id="assist-odds"></div>
+      <div class="assist-threats hidden" id="assist-threats"></div>
+    </div>
+  </aside>
+
+  <!-- ====================================================================== -->
   <!-- DYNAMIC RULES SLIDE-OVER DRAWER                                        -->
   <!-- ====================================================================== -->
   <aside class="rules-drawer hidden" id="rules-drawer" aria-label="Game Rules">
@@ -322,6 +344,6 @@
 
   <!-- PeerJS for Zero-Backend WebRTC Multiplayer (2–8 Players) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script type="module" src="js/main.js?v=2"></script>
+  <script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

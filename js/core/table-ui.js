@@ -85,6 +85,18 @@ export class TableUI {
       btnBackLobby: document.getElementById('btn-back-lobby'),
       summaryWait: document.getElementById('summary-wait'),
 
+      // Assisted Play Coach
+      btnAssist: document.getElementById('btn-assist'),
+      assistPanel: document.getElementById('assist-panel'),
+      assistHeader: document.getElementById('assist-header'),
+      assistBadge: document.getElementById('assist-badge'),
+      assistHeadline: document.getElementById('assist-headline'),
+      assistBody: document.getElementById('assist-body'),
+      assistReason: document.getElementById('assist-reason'),
+      assistOdds: document.getElementById('assist-odds'),
+      assistThreats: document.getElementById('assist-threats'),
+      btnAssistCollapse: document.getElementById('btn-assist-collapse'),
+
       // Rules Drawer
       rulesDrawer: document.getElementById('rules-drawer'),
       rulesTitle: document.getElementById('rules-title'),
@@ -95,6 +107,151 @@ export class TableUI {
     this.oppElements = new Map();
     this.trickSlotElements = new Map();
     this._bubbleTimers = new Map();
+
+    // Assisted Play state (persisted in localStorage)
+    this.assistEnabled = this._loadAssistPref();
+    this.assistCollapsed = false;
+    this._syncAssistToggleUi();
+
+    if (this.dom.assistHeader) {
+      this.dom.assistHeader.addEventListener('click', () => {
+        this.assistCollapsed = !this.assistCollapsed;
+        this.dom.assistPanel.classList.toggle('is-collapsed', this.assistCollapsed);
+        this.dom.btnAssistCollapse.textContent = this.assistCollapsed ? '▸' : '▾';
+      });
+    }
+  }
+
+  _loadAssistPref() {
+    try {
+      return localStorage.getItem('cardparlor_assist') === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  _syncAssistToggleUi() {
+    if (!this.dom.btnAssist) return;
+    this.dom.btnAssist.classList.toggle('is-active', this.assistEnabled);
+    this.dom.btnAssist.setAttribute('aria-pressed', String(this.assistEnabled));
+  }
+
+  setAssistEnabled(enabled) {
+    this.assistEnabled = Boolean(enabled);
+    try {
+      localStorage.setItem('cardparlor_assist', this.assistEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    this._syncAssistToggleUi();
+    if (!this.assistEnabled) {
+      this.clearAssist();
+    }
+  }
+
+  /**
+   * Renders the non-overlapping Assisted Play popup + highlights recommended cards/buttons.
+   */
+  renderAssist(advice) {
+    this._clearCardRecommendations();
+
+    if (!this.assistEnabled || !advice) {
+      this.dom.assistPanel.classList.add('hidden');
+      return;
+    }
+
+    this.dom.assistBadge.textContent = advice.badge || 'ASSIST';
+    this.dom.assistHeadline.textContent = advice.headline || 'Recommended Play';
+    this.dom.assistReason.textContent = advice.reason || '';
+
+    // Hold'em Win % & Pot Odds visual bar
+    if (advice.oddsBar) {
+      const { winPct, tiePct, potOddsPct } = advice.oddsBar;
+      this.dom.assistOdds.innerHTML = `
+        <div class="odds-stats-row">
+          <span>Win <strong>${winPct}%</strong>${tiePct > 0 ? ` • Tie ${tiePct}%` : ''}</span>
+          ${potOddsPct !== null ? `<span class="pot-odds-tag">Pot Odds ${potOddsPct}%</span>` : ''}
+        </div>
+        <div class="odds-bar-track">
+          <div class="odds-bar-fill" style="width:${Math.min(100, Math.max(2, winPct))}%"></div>
+          ${potOddsPct !== null ? `<div class="odds-bar-marker" style="left:${Math.min(98, Math.max(2, potOddsPct))}%" title="Pot odds break-even"></div>` : ''}
+        </div>
+      `;
+      this.dom.assistOdds.classList.remove('hidden');
+    } else {
+      this.dom.assistOdds.innerHTML = '';
+      this.dom.assistOdds.classList.add('hidden');
+    }
+
+    // Hold'em "What Beats You" exhaustive threat breakdown
+    if (advice.threatSummary) {
+      const listHtml =
+        advice.threats && advice.threats.length > 0
+          ? `<ul class="threat-list">${advice.threats
+              .map(
+                (t) => `<li><strong>${t.label}</strong> <span>${t.detail}</span></li>`
+              )
+              .join('')}</ul>`
+          : '';
+      this.dom.assistThreats.innerHTML = `
+        <div class="threat-heading">${advice.threatSummary}</div>
+        ${listHtml}
+      `;
+      this.dom.assistThreats.classList.remove('hidden');
+    } else {
+      this.dom.assistThreats.innerHTML = '';
+      this.dom.assistThreats.classList.add('hidden');
+    }
+
+    // Highlight recommended cards inside player's hand
+    const recIds = new Set(advice.recommendedCardIds || []);
+    if (recIds.size > 0) {
+      this.dom.selfHand.querySelectorAll('.card-3d').forEach((cardEl) => {
+        if (recIds.has(cardEl.dataset.cardId)) {
+          cardEl.classList.add('is-recommended');
+          if (!cardEl.querySelector('.rec-tag')) {
+            const tag = document.createElement('span');
+            tag.className = 'rec-tag';
+            tag.textContent = 'BEST';
+            cardEl.appendChild(tag);
+          }
+        }
+      });
+    }
+
+    // Highlight recommended action button if tagged with data-assist-action
+    if (advice.recommendedAction) {
+      this.dom.actionBar.querySelectorAll('[data-assist-action]').forEach((btn) => {
+        btn.classList.toggle(
+          'is-recommended-btn',
+          btn.dataset.assistAction === advice.recommendedAction
+        );
+      });
+    }
+
+    this.dom.assistPanel.classList.toggle('is-collapsed', this.assistCollapsed);
+    this.dom.btnAssistCollapse.textContent = this.assistCollapsed ? '▸' : '▾';
+    this.dom.assistPanel.classList.remove('hidden');
+    document.body.classList.add('assist-is-visible');
+  }
+
+  _clearCardRecommendations() {
+    this.dom.selfHand.querySelectorAll('.card-3d.is-recommended').forEach((el) => {
+      el.classList.remove('is-recommended');
+      const tag = el.querySelector('.rec-tag');
+      if (tag) tag.remove();
+    });
+    this.dom.actionBar.querySelectorAll('.is-recommended-btn').forEach((btn) => {
+      btn.classList.remove('is-recommended-btn');
+    });
+  }
+
+  clearAssist() {
+    this._clearCardRecommendations();
+    if (this.dom.assistPanel) {
+      this.dom.assistPanel.classList.add('hidden');
+    }
+    document.body.classList.remove('assist-is-visible');
   }
 
   setGameHeader({ title, suitIcon, modeText, arenaMode, backLabel, rulesHtml }) {
@@ -462,6 +619,7 @@ export class TableUI {
     this.dom.communityBoard.innerHTML = '';
     this.dom.pokerSidePots.innerHTML = '';
     this.clearActionBar();
+    this.clearAssist();
     this.clearAllBubbles();
     this.setSelfHelper('');
     for (const slot of this.trickSlotElements.values()) {

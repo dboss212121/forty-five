@@ -21,6 +21,7 @@ import {
   chooseAiPartnerCall,
   chooseAiCard,
 } from './ai.js';
+import { getSheepsheadAdvice } from './assist.js';
 import { createCardElement } from '../../core/cards.js';
 import { flyCard, getRelativeRect, wait } from '../../core/animator.js';
 import { sound } from '../../core/audio.js';
@@ -330,6 +331,45 @@ export class SheepsheadController {
 
       selfHand.appendChild(el);
     });
+    this.refreshAssist();
+  }
+
+  refreshAssist() {
+    if (this.destroyed || !this.ui.assistEnabled) {
+      this.ui.clearAssist();
+      return;
+    }
+    const me = this.state.mySeat;
+    const isMyTurn =
+      !this.state.busy &&
+      this.state.currentTurn === me &&
+      ['picking', 'burying', 'calling', 'playing'].includes(this.state.phase);
+
+    if (!isMyTurn) {
+      this.ui.clearAssist();
+      return;
+    }
+
+    const advice = getSheepsheadAdvice({
+      phase: this.state.phase,
+      hand: this.state.hands[me],
+      trick: this.state.trick,
+      mySeat: me,
+      pickerIndex: this.state.pickerIndex,
+      partnerIndex: this.state.partnerIndex,
+      partnerRevealed: this.state.partnerRevealed,
+      partnerCardId: this.state.partnerCardId,
+      calledSuit: this.state.calledSuit,
+      calledSuitLed: this.state.calledSuitLed,
+      isLeaster: this.state.isLeaster,
+      pickTurnOffset: this.state.pickTurnOffset,
+      playerCount: this.playerCount(),
+      partnerMode: this.state.config.partnerMode,
+      noPickerMode: this.state.config.noPickerMode,
+      spitz: this.state.config.spitz,
+      isMyTurn,
+    });
+    this.ui.renderAssist(advice);
   }
 
   renderTrickSlots(winnerSeat = null) {
@@ -549,14 +589,15 @@ export class SheepsheadController {
       wrap.innerHTML = `
         <span class="rob-prompt">${forced ? 'Forced Pick — Take the Blind' : `Take the ${blindSize}-card blind?`}</span>
         <div class="rob-actions">
-          <button class="btn btn-gold btn-sm" id="sh-btn-pick" type="button">Pick Blind</button>
-          ${forced ? '' : '<button class="btn btn-ghost btn-sm" id="sh-btn-pass" type="button">Pass</button>'}
+          <button class="btn btn-gold btn-sm" id="sh-btn-pick" data-assist-action="pick" type="button">Pick Blind</button>
+          ${forced ? '' : '<button class="btn btn-ghost btn-sm" id="sh-btn-pass" data-assist-action="pass" type="button">Pass</button>'}
         </div>
       `;
       wrap.querySelector('#sh-btn-pick').addEventListener('click', () => this.submitPickDecision(true));
       const passBtn = wrap.querySelector('#sh-btn-pass');
       if (passBtn) passBtn.addEventListener('click', () => this.submitPickDecision(false));
       this.ui.setActionBar(wrap);
+      this.refreshAssist();
     } else {
       this.ui.clearActionBar();
       const name = this.state.roster[seat]?.name || `Seat ${seat + 1}`;
@@ -903,7 +944,7 @@ export class SheepsheadController {
           ${options
             .map(
               (o, i) => `
-            <button class="btn ${o.type === 'alone' ? 'btn-ghost' : 'btn-gold'} btn-sm" data-opt-idx="${i}" type="button">
+            <button class="btn ${o.type === 'alone' ? 'btn-ghost' : 'btn-gold'} btn-sm" data-opt-idx="${i}" data-assist-action="${o.type === 'alone' ? 'alone' : o.cardId}" type="button">
               ${o.type === 'alone' ? 'Go Alone' : `${o.rank}${SUIT_META[o.suit].symbol}`}
             </button>
           `
@@ -918,6 +959,7 @@ export class SheepsheadController {
         });
       });
       this.ui.setActionBar(wrap);
+      this.refreshAssist();
     } else {
       const pName = this.state.roster[picker]?.name || 'Picker';
       this.ui.setStatus(`${pName} is calling a partner…`);

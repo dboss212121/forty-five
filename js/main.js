@@ -125,6 +125,7 @@ function showHomeScreen() {
 
   dom.lobbyModal.classList.add('hidden');
   ui.hideSummary();
+  ui.clearAssist();
   ui.dom.topHud.classList.add('hidden');
   ui.dom.tableStage.classList.add('hidden');
   dom.homeScreen.classList.remove('hidden');
@@ -671,7 +672,17 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Rules Drawer & Mute
+// Assisted Play Coach Toggle, Rules Drawer & Mute
+const btnAssist = document.getElementById('btn-assist');
+if (btnAssist) {
+  btnAssist.addEventListener('click', () => {
+    ui.setAssistEnabled(!ui.assistEnabled);
+    if (app.controller && typeof app.controller.refreshAssist === 'function') {
+      app.controller.refreshAssist();
+    }
+  });
+}
+
 dom.btnRules.addEventListener('click', () => {
   ui.dom.rulesDrawer.classList.toggle('hidden');
 });
