@@ -1,21 +1,35 @@
 import {
-  TARGET_SCORE,
+  SUITS,
   SUIT_META,
+  TARGET_SCORE,
+  HAND_SIZE,
+  KITTY_SIZE,
+  MIN_BID,
+  MAX_BID,
   createDeck,
   shuffleDeck,
   isTrump,
   isAceOfHearts,
+  getTeamIndex,
+  getPartnerSeat,
+  getLegalBids,
+  getDiscardLimits,
   getLegalPlays,
   determineTrickWinner,
-  scoreHand,
-  checkRobEligibility,
+  findHighTrumpAward,
+  scoreAuctionHand,
   sortHand,
   getTrumpHierarchyLabels,
   cardLabel,
 } from './rules.js';
-import { chooseAiRob, chooseAiCard } from './ai.js';
+import {
+  chooseAiBid,
+  chooseAiTrumpSuit,
+  chooseAiDiscards,
+  chooseAiCard,
+} from './ai.js';
 import { getFortyFiveAdvice } from './assist.js';
-import { createCardElement, setCardTrumpState } from '../../core/cards.js';
+import { createCardElement } from '../../core/cards.js';
 import { flyCard, getRelativeRect, wait } from '../../core/animator.js';
 import { sound } from '../../core/audio.js';
 
@@ -26,30 +40,51 @@ export class FortyFiveController {
     this.gameMeta = gameMeta;
     this.destroyed = false;
 
+    this.suitModal = document.getElementById('suit-picker-modal');
+    this.suitGrid = document.getElementById('suit-picker-grid');
+    this.suitSubtitle = document.getElementById('suit-picker-subtitle');
+
     this.state = {
       mode: 'solo', // 'solo' | 'host' | 'guest'
       mySeat: 0,
-      scoringMode: 'standard',
       roster: [], // [{ seatIndex, name, isBot }]
-      scores: [0, 0],
+      scores: [], // per-team scores (length 2 for 2P/4P Teams, length 3 for 3P)
       dealerIndex: 0,
       handNumber: 0,
-      phase: 'idle', // 'idle' | 'dealing' | 'robbing' | 'playing' | 'resolving' | 'hand-end' | 'match-end'
-      hands: [[], []],
-      turnedCard: null,
-      turnedFaceDown: false,
-      trumpSuit: null,
-      robInfo: null,
-      selectedRobCardId: null,
+
+      phase: 'idle', // 'idle' | 'dealing' | 'bidding' | 'choose-trump' | 'discarding' | 'playing' | 'resolving' | 'hand-end' | 'match-end'
+      deck: [], // remaining undealt cards (authoritative on host)
+      hands: [],
+      kitty: [],
+      kittyCount: 0,
+
+      // Bidding state
       currentTurn: 0,
+      highBid: 0,
+      highBidder: null,
+      passedSeats: [], // boolean per seat
+      bidsPlacedCount: 0,
+
+      // Trump & Discard state
+      trumpSuit: null,
+      discardDone: [], // boolean per seat
+      pendingDiscards: [], // authoritative card IDs per seat
+      selectedDiscardIds: [],
+
+      // Trick play state
       trick: [],
-      tricksWon: [0, 0],
+      allTricks: [],
+      tricksWon: [],
       busy: false,
     };
   }
 
-  oppSeat() {
-    return this.state.mySeat === 0 ? 1 : 0;
+  playerCount() {
+    return this.state.roster.length;
+  }
+
+  isTeams() {
+    return this.playerCount() === 4;
   }
 
   isAuthoritative() {
@@ -60,34 +95,41 @@ export class FortyFiveController {
     return Boolean(this.state.roster[seat]?.isBot);
   }
 
+  myTeam() {
+    return getTeamIndex(this.state.mySeat, this.playerCount());
+  }
+
   destroy() {
     this.destroyed = true;
+    this.hideSuitPicker();
     this.ui.clearTable();
     this.ui.hideSummary();
   }
 
-  async startMatch({ mode, mySeat, roster, config, roomCode = null }) {
+  async startMatch({ mode, mySeat, roster, roomCode = null }) {
+    const count = roster.length;
+    const teamCount = count === 4 ? 2 : count;
+
     this.state.mode = mode;
     this.state.mySeat = mySeat;
     this.state.roster = roster;
-    this.state.scoringMode = config.scoringMode || 'standard';
-    this.state.scores = [0, 0];
-    this.state.handNumber = 0;
+    this.state.scores = Array(teamCount).fill(0);
     this.state.dealerIndex = 0;
-    this.state.tricksWon = [0, 0];
+    this.state.handNumber = 0;
+    this.state.tricksWon = Array(count).fill(0);
 
-    const scoreTag = this.state.scoringMode === 'standard' ? '5/10' : '5/15/25';
+    const pTag = count === 4 ? '4P Teams • To 120' : `${count}P • To 120`;
     this.ui.setGameHeader({
       title: this.gameMeta.shortTitle,
       suitIcon: this.gameMeta.suitIcon,
-      modeText: mode === 'solo' ? `Solo • ${scoreTag}` : `Table ${roomCode} • ${scoreTag}`,
+      modeText: mode === 'solo' ? `Solo • ${pTag}` : `Table ${roomCode} • ${pTag}`,
       arenaMode: 'trick',
       backLabel: this.gameMeta.backLabel,
       rulesHtml: this.gameMeta.rulesHtml,
     });
 
     this.ui.buildSeats({
-      seatCount: 2,
+      seatCount: count,
       mySeat,
       names: roster.map((r) => r.name),
       isPoker: false,
@@ -95,6 +137,7 @@ export class FortyFiveController {
 
     this.ui.dom.trumpPedestal.classList.remove('hidden');
     this.ui.hideSummary();
+    this.hideSuitPicker();
     this.updateHudAndPlates();
 
     if (this.isAuthoritative()) {
@@ -102,105 +145,182 @@ export class FortyFiveController {
     }
   }
 
+  // ==========================================================================
+  // HUD, Pedestal & Hand Rendering
+  // ==========================================================================
+
   updateHudAndPlates() {
     const me = this.state.mySeat;
-    const opp = this.oppSeat();
-    const myName = this.state.roster[me]?.name || 'You';
-    const oppName = this.state.roster[opp]?.name || 'Opponent';
+    const count = this.playerCount();
+    const myTeam = this.myTeam();
 
-    this.ui.setScoreboardHtml(`
-      <div class="score-side score-self">
-        <span class="score-name">${myName}</span>
-        <span class="score-value">${this.state.scores[me]}</span>
-      </div>
-      <div class="score-divider">
-        <span class="score-target">TO ${TARGET_SCORE}</span>
-        <span class="score-tricks">Tricks ${this.state.tricksWon[me]} – ${this.state.tricksWon[opp]}</span>
-      </div>
-      <div class="score-side score-opp">
-        <span class="score-value">${this.state.scores[opp]}</span>
-        <span class="score-name">${oppName}</span>
-      </div>
-    `);
+    let bidText = `TO ${TARGET_SCORE}`;
+    if (this.state.highBid > 0 && this.state.highBidder !== null) {
+      const bName = this.state.roster[this.state.highBidder]?.name || 'Bidder';
+      const trumpSym = this.state.trumpSuit ? ` ${SUIT_META[this.state.trumpSuit].symbol}` : '';
+      bidText = `BID ${this.state.highBid}${trumpSym} (${bName})`;
+    }
+
+    if (count === 2 || count === 4) {
+      const oppTeam = myTeam === 0 ? 1 : 0;
+      const myLabel = count === 4 ? 'Your Team' : this.state.roster[me]?.name || 'You';
+      const oppLabel = count === 4 ? 'Opponents' : this.state.roster[me === 0 ? 1 : 0]?.name || 'Opponent';
+
+      let myTeamTricks = 0;
+      let oppTeamTricks = 0;
+      for (let s = 0; s < count; s++) {
+        if (getTeamIndex(s, count) === myTeam) myTeamTricks += this.state.tricksWon[s] || 0;
+        else oppTeamTricks += this.state.tricksWon[s] || 0;
+      }
+
+      this.ui.setScoreboardHtml(`
+        <div class="score-side score-self">
+          <span class="score-name">${myLabel}</span>
+          <span class="score-value">${this.state.scores[myTeam]}</span>
+        </div>
+        <div class="score-divider">
+          <span class="score-target">${bidText}</span>
+          <span class="score-tricks">Tricks ${myTeamTricks} – ${oppTeamTricks}</span>
+        </div>
+        <div class="score-side score-opp">
+          <span class="score-value">${this.state.scores[oppTeam]}</span>
+          <span class="score-name">${oppLabel}</span>
+        </div>
+      `);
+    } else {
+      // 3-Player scoreboard
+      this.ui.setScoreboardHtml(`
+        <div class="score-side score-self">
+          <span class="score-name">Score</span>
+          <span class="score-value">${this.state.scores[me]}</span>
+        </div>
+        <div class="score-divider">
+          <span class="score-target">${bidText}</span>
+          <span class="score-tricks">Hand #${this.state.handNumber || 1} • Tricks ${this.state.tricksWon[me] || 0}</span>
+        </div>
+      `);
+    }
 
     const showDealer = this.state.phase !== 'idle';
-    for (let s = 0; s < 2; s++) {
+    const partnerSeat = getPartnerSeat(me, count);
+
+    for (let s = 0; s < count; s++) {
       const isTurn =
-        (this.state.phase === 'playing' && this.state.currentTurn === s) ||
-        (this.state.phase === 'robbing' && this.state.robInfo?.playerIndex === s);
-      const t = this.state.tricksWon[s];
+        !this.state.busy &&
+        (((this.state.phase === 'bidding' ||
+          this.state.phase === 'choose-trump' ||
+          this.state.phase === 'playing') &&
+          this.state.currentTurn === s) ||
+          (this.state.phase === 'discarding' && !this.state.discardDone[s]));
+
+      let roleText = '';
+      let roleTone = 'gold';
+      if (this.state.highBidder === s && this.state.highBid > 0) {
+        roleText = `BID ${this.state.highBid}`;
+        roleTone = 'gold';
+      } else if (partnerSeat === s) {
+        roleText = 'PARTNER';
+        roleTone = 'emerald';
+      }
+
+      const t = this.state.tricksWon[s] || 0;
+      const tScore = this.state.scores[getTeamIndex(s, count)] || 0;
+
       this.ui.updateSeatPlate({
         seatIndex: s,
         mySeat: me,
         name: this.state.roster[s]?.name || `Seat ${s + 1}`,
         subText: `${t} ${t === 1 ? 'trick' : 'tricks'}`,
-        scoreText: `${this.state.scores[s]} pts`,
+        scoreText: `${tScore} pts`,
         isDealer: showDealer && this.state.dealerIndex === s,
         isActiveTurn: isTurn,
+        roleText,
+        roleTone,
       });
+    }
+
+    // Subtle helper for 4P teams
+    if (count === 4 && partnerSeat !== null && this.state.phase === 'playing') {
+      const pName = this.state.roster[partnerSeat]?.name || 'Partner';
+      this.ui.setSelfHelper(`Team Play with ${pName} • 5 pts/trick + 5 High Trump`);
+    } else if (this.state.phase === 'bidding') {
+      this.ui.setSelfHelper('Bid 15–30 (5 pts/trick + 5 High Trump) • Winner gets 3-card Kitty');
+    } else {
+      this.ui.setSelfHelper('');
     }
   }
 
-  renderTrumpInfo() {
-    if (!this.state.trumpSuit) {
-      this.ui.dom.trumpBadge.classList.add('hidden');
+  renderKittyAndTrumpPedestal() {
+    this.ui.dom.trumpCardSlot.innerHTML = '';
+
+    if (this.state.kittyCount > 0) {
+      const el = createCardElement(null, { faceUp: false });
+      this.ui.dom.trumpCardSlot.appendChild(el);
+      this.ui.dom.trumpBadgeLabel.textContent = 'KITTY';
+      this.ui.dom.trumpBadgeSuit.textContent = String(this.state.kittyCount);
+      this.ui.dom.trumpBadgeSuit.classList.remove('is-red');
+      this.ui.dom.trumpBadge.classList.remove('hidden');
       this.ui.dom.trumpOrderStrip.classList.add('hidden');
       return;
     }
 
-    const meta = SUIT_META[this.state.trumpSuit];
-    this.ui.dom.trumpBadgeLabel.textContent = 'TRUMP';
-    this.ui.dom.trumpBadgeSuit.textContent = meta.symbol;
-    this.ui.dom.trumpBadgeSuit.classList.toggle('is-red', meta.color === 'red');
-    this.ui.dom.trumpBadge.classList.remove('hidden');
+    if (this.state.trumpSuit) {
+      const meta = SUIT_META[this.state.trumpSuit];
+      const badgeCard = document.createElement('div');
+      badgeCard.className = `trump-suit-emblem${meta.color === 'red' ? ' is-red' : ''}`;
+      badgeCard.innerHTML = `
+        <span class="emblem-suit">${meta.symbol}</span>
+        <span class="emblem-name">${meta.name.toUpperCase()}</span>
+      `;
+      this.ui.dom.trumpCardSlot.appendChild(badgeCard);
 
-    this.ui.renderTrumpOrderStrip({
-      heading: 'TRUMP ORDER',
-      labels: getTrumpHierarchyLabels(this.state.trumpSuit),
-      footnote: '★ A♥ is always 3rd-best trump',
-      topHighlightCount: 3,
-    });
-  }
+      this.ui.dom.trumpBadgeLabel.textContent = 'TRUMP';
+      this.ui.dom.trumpBadgeSuit.textContent = meta.symbol;
+      this.ui.dom.trumpBadgeSuit.classList.toggle('is-red', meta.color === 'red');
+      this.ui.dom.trumpBadge.classList.remove('hidden');
 
-  renderTurnedTrumpSlot() {
-    this.ui.dom.trumpCardSlot.innerHTML = '';
-    if (!this.state.turnedCard) return;
-    const el = createCardElement(this.state.turnedCard, {
-      faceUp: !this.state.turnedFaceDown,
-      isTrump: isTrump(this.state.turnedCard, this.state.trumpSuit),
-      trumpTitle: isAceOfHearts(this.state.turnedCard)
-        ? 'Ace of Hearts — Always 3rd-Best Trump'
-        : 'Trump Card',
-    });
-    this.ui.dom.trumpCardSlot.appendChild(el);
+      this.ui.renderTrumpOrderStrip({
+        heading: 'TRUMP ORDER',
+        labels: getTrumpHierarchyLabels(this.state.trumpSuit),
+        footnote: '★ A♥ is always 3rd-best • High Trump = +5 pts',
+        topHighlightCount: 3,
+      });
+    } else {
+      this.ui.dom.trumpBadge.classList.add('hidden');
+      this.ui.dom.trumpOrderStrip.classList.add('hidden');
+    }
   }
 
   renderTrickPiles() {
-    this.ui.renderTrickPile(0, this.state.mySeat, this.state.tricksWon[0]);
-    this.ui.renderTrickPile(1, this.state.mySeat, this.state.tricksWon[1]);
+    for (let s = 0; s < this.playerCount(); s++) {
+      this.ui.renderTrickPile(s, this.state.mySeat, this.state.tricksWon[s] || 0);
+    }
   }
 
   renderHands() {
     const me = this.state.mySeat;
-    const opp = this.oppSeat();
+    const count = this.playerCount();
 
-    // Opponent face-down fan
-    this.ui.renderOpponentCards(opp, this.state.hands[opp] || [], { faceUp: false });
+    for (let s = 0; s < count; s++) {
+      if (s === me) continue;
+      this.ui.renderOpponentCards(s, this.state.hands[s] || [], { faceUp: false });
+    }
 
-    // Self interactive fan
     const myCards = this.state.hands[me] || [];
-    const leadCard = this.state.trick.length === 1 ? this.state.trick[0].card : null;
-    const isMyPlayTurn = this.state.phase === 'playing' && this.state.currentTurn === me && !this.state.busy;
-    const isMyRobTurn =
-      this.state.phase === 'robbing' && this.state.robInfo?.playerIndex === me && !this.state.busy;
+    const leadCard = this.state.trick.length > 0 ? this.state.trick[0].card : null;
+    const isMyPlay = this.state.phase === 'playing' && this.state.currentTurn === me && !this.state.busy;
+    const isMyDiscard =
+      this.state.phase === 'discarding' && !this.state.discardDone[me] && !this.state.busy;
 
     const legalIds = new Set(
-      isMyPlayTurn ? getLegalPlays(myCards, leadCard, this.state.trumpSuit).map((c) => c.id) : []
+      isMyPlay ? getLegalPlays(myCards, leadCard, this.state.trumpSuit).map((c) => c.id) : []
     );
 
     const selfHand = this.ui.dom.selfHand;
     selfHand.innerHTML = '';
     selfHand.dataset.cardCount = String(myCards.length);
+
+    const fanSpread = myCards.length >= 7 ? 3.2 : 4.8;
 
     myCards.forEach((card, idx) => {
       const cardIsTrump = this.state.trumpSuit ? isTrump(card, this.state.trumpSuit) : false;
@@ -211,43 +331,32 @@ export class FortyFiveController {
       });
       const mid = (myCards.length - 1) / 2;
       const offset = idx - mid;
-      el.style.setProperty('--fan-rot', `${offset * 5}deg`);
-      el.style.setProperty('--fan-y', `${Math.abs(offset) * 4.5}px`);
+      el.style.setProperty('--fan-rot', `${offset * fanSpread}deg`);
+      el.style.setProperty('--fan-y', `${Math.abs(offset) * 4}px`);
 
-      if (isMyPlayTurn) {
+      if (isMyPlay) {
         if (legalIds.has(card.id)) {
           el.classList.add('is-playable');
           el.addEventListener('click', () => this.handleSelfCardClick(card, el));
         } else {
           el.classList.add('is-unplayable');
         }
-      } else if (isMyRobTurn) {
-        const isHeldTrumpAce =
-          this.state.robInfo.reason === 'holds-ace' &&
-          card.suit === this.state.trumpSuit &&
-          card.rank === 'A';
-        if (!isHeldTrumpAce) {
-          el.classList.add('is-playable');
-          if (this.state.selectedRobCardId === card.id) {
-            el.classList.add('is-selected-rob');
-          }
-          el.addEventListener('click', () => {
-            this.state.selectedRobCardId = this.state.selectedRobCardId === card.id ? null : card.id;
-            this.renderHands();
-            this.updateRobBar();
-          });
-        } else {
-          el.classList.add('is-unplayable');
+      } else if (isMyDiscard) {
+        el.classList.add('is-playable');
+        if (this.state.selectedDiscardIds.includes(card.id)) {
+          el.classList.add('is-selected-rob');
         }
+        el.addEventListener('click', () => this.toggleDiscardCard(card.id));
       }
 
       selfHand.appendChild(el);
     });
+
     this.refreshAssist();
   }
 
   renderTrickSlots(winnerSeat = null) {
-    for (let s = 0; s < 2; s++) {
+    for (let s = 0; s < this.playerCount(); s++) {
       const slot = this.ui.getTrickSlotEl(s);
       slot.innerHTML = '';
       slot.classList.remove('is-winner');
@@ -266,379 +375,778 @@ export class FortyFiveController {
     }
   }
 
-  updateRobBar() {
-    const isMyRob = this.state.phase === 'robbing' && this.state.robInfo?.playerIndex === this.state.mySeat;
-    if (!isMyRob) {
-      this.ui.clearActionBar();
-      return;
-    }
-
-    const trumpLbl = cardLabel(this.state.turnedCard);
-    const wrap = document.createElement('div');
-    wrap.className = 'rob-bar';
-
-    const promptText =
-      this.state.robInfo.reason === 'turned-ace'
-        ? `Ace turned (${trumpLbl})! Select a card to discard & claim it.`
-        : `You hold the Ace of ${SUIT_META[this.state.trumpSuit].name}! Select a card to rob ${trumpLbl}.`;
-    const confirmLabel =
-      this.state.robInfo.reason === 'turned-ace' ? `Claim ${trumpLbl}` : `Rob ${trumpLbl}`;
-    const declineLabel = this.state.robInfo.reason === 'turned-ace' ? 'Keep Hand' : 'Turn Down';
-
-    wrap.innerHTML = `
-      <span class="rob-prompt">${promptText}</span>
-      <div class="rob-actions">
-        <button class="btn btn-gold btn-sm" id="ff-confirm-rob" data-assist-action="rob" type="button" ${this.state.selectedRobCardId ? '' : 'disabled'}>${confirmLabel}</button>
-        <button class="btn btn-ghost btn-sm" id="ff-decline-rob" data-assist-action="decline" type="button">${declineLabel}</button>
-      </div>
-    `;
-
-    wrap.querySelector('#ff-confirm-rob').addEventListener('click', () => this.submitRobDecision('rob'));
-    wrap.querySelector('#ff-decline-rob').addEventListener('click', () => this.submitRobDecision('decline'));
-    this.ui.setActionBar(wrap);
-  }
-
   refreshAssist() {
     if (this.destroyed || !this.ui.assistEnabled) {
       this.ui.clearAssist();
       return;
     }
+
     const me = this.state.mySeat;
     const isMyTurn =
       !this.state.busy &&
-      ((this.state.phase === 'playing' && this.state.currentTurn === me) ||
-        (this.state.phase === 'robbing' && this.state.robInfo?.playerIndex === me));
+      (((this.state.phase === 'bidding' ||
+        this.state.phase === 'choose-trump' ||
+        this.state.phase === 'playing') &&
+        this.state.currentTurn === me) ||
+        (this.state.phase === 'discarding' && !this.state.discardDone[me]));
 
     if (!isMyTurn) {
       this.ui.clearAssist();
       return;
     }
 
-    const leadCard = this.state.trick.length === 1 ? this.state.trick[0].card : null;
+    const isForcedDealer =
+      this.state.phase === 'bidding' &&
+      this.state.highBid === 0 &&
+      me === this.state.dealerIndex &&
+      this.countActiveBidders() === 1;
+
     const advice = getFortyFiveAdvice({
       phase: this.state.phase,
       hand: this.state.hands[me],
-      leadCard,
+      trick: this.state.trick,
       trumpSuit: this.state.trumpSuit,
-      turnedCard: this.state.turnedCard,
-      robInfo: this.state.robInfo,
+      highBid: this.state.highBid,
+      isForcedDealer,
+      mySeat: me,
+      playerCount: this.playerCount(),
+      isBidder: this.state.highBidder === me,
       isMyTurn,
     });
+
     this.ui.renderAssist(advice);
-  }
 
-  async submitRobDecision(action) {
-    if (this.state.busy) return;
-    if (action === 'rob' && !this.state.selectedRobCardId) return;
-    const decision =
-      action === 'rob'
-        ? { action: 'rob', discardId: this.state.selectedRobCardId }
-        : { action: 'decline' };
-    this.state.selectedRobCardId = null;
-
-    if (this.isAuthoritative()) {
-      await this.resolveRobAuthoritative(this.state.mySeat, decision);
-    } else {
-      this.state.busy = true;
-      this.ui.clearActionBar();
-      this.network.sendToHost({ type: 'ff-rob', decision });
+    // Also highlight recommended suit inside the Choose Trump modal if visible
+    if (this.state.phase === 'choose-trump' && advice?.recommendedAction && this.suitGrid) {
+      this.suitGrid.querySelectorAll('[data-assist-action]').forEach((btn) => {
+        btn.classList.toggle('is-recommended-btn', btn.dataset.assistAction === advice.recommendedAction);
+      });
     }
   }
+
+  // ==========================================================================
+  // Deal Phase (5 Cards Each + 3-Card Kitty)
+  // ==========================================================================
 
   async startNewHandAuthoritative() {
     if (this.destroyed) return;
+    const count = this.playerCount();
     this.state.handNumber += 1;
     if (this.state.handNumber > 1) {
-      this.state.dealerIndex = this.state.dealerIndex === 0 ? 1 : 0;
+      this.state.dealerIndex = (this.state.dealerIndex + 1) % count;
     }
 
     const deck = shuffleDeck(createDeck());
-    const nonDealer = this.state.dealerIndex === 0 ? 1 : 0;
-
-    const dealt = [[], []];
+    const startSeat = (this.state.dealerIndex + 1) % count;
+    const dealt = Array.from({ length: count }, () => []);
     let cursor = 0;
-    for (let i = 0; i < 3; i++) dealt[nonDealer].push(deck[cursor++]);
-    for (let i = 0; i < 3; i++) dealt[this.state.dealerIndex].push(deck[cursor++]);
-    for (let i = 0; i < 2; i++) dealt[nonDealer].push(deck[cursor++]);
-    for (let i = 0; i < 2; i++) dealt[this.state.dealerIndex].push(deck[cursor++]);
 
-    const turnedCard = deck[cursor++];
-    const trumpSuit = turnedCard.suit;
-
-    dealt[0] = sortHand(dealt[0], trumpSuit);
-    dealt[1] = sortHand(dealt[1], trumpSuit);
-    const robInfo = checkRobEligibility(dealt, turnedCard, this.state.dealerIndex);
-
-    if (this.state.mode === 'host') {
-      this.network.sendToSeat(1, {
-        type: 'ff-deal',
-        handNumber: this.state.handNumber,
-        dealerIndex: this.state.dealerIndex,
-        yourHand: dealt[1],
-        oppCount: dealt[0].length,
-        turnedCard,
-        robInfo,
-        scores: this.state.scores,
-      });
+    // 3 cards then 2 cards clockwise + 3-card kitty
+    for (let offset = 0; offset < count; offset++) {
+      const s = (startSeat + offset) % count;
+      for (let i = 0; i < 3; i++) dealt[s].push(deck[cursor++]);
+    }
+    const kitty = [];
+    for (let i = 0; i < KITTY_SIZE; i++) kitty.push(deck[cursor++]);
+    for (let offset = 0; offset < count; offset++) {
+      const s = (startSeat + offset) % count;
+      for (let i = 0; i < 2; i++) dealt[s].push(deck[cursor++]);
     }
 
-    await this.runDealSequence({ hands: dealt, turnedCard, robInfo });
+    for (let s = 0; s < count; s++) {
+      dealt[s] = sortHand(dealt[s], null);
+    }
+
+    this.state.deck = deck.slice(cursor);
+    this.state.kitty = kitty;
+
+    if (this.state.mode === 'host') {
+      for (let s = 1; s < count; s++) {
+        if (this.isSeatBot(s)) continue;
+        this.network.sendToSeat(s, {
+          type: 'ff-deal',
+          handNumber: this.state.handNumber,
+          dealerIndex: this.state.dealerIndex,
+          scores: this.state.scores,
+          yourHand: dealt[s],
+        });
+      }
+    }
+
+    await this.runDealSequence({ hands: dealt });
   }
 
-  async runDealSequence({ hands, turnedCard, robInfo }) {
+  async runDealSequence({ hands }) {
     if (this.destroyed) return;
+    const count = this.playerCount();
     this.state.busy = true;
     this.state.phase = 'dealing';
-    this.state.hands = [[], []];
-    this.state.turnedCard = null;
-    this.state.turnedFaceDown = false;
+    this.state.hands = Array.from({ length: count }, () => []);
+    this.state.kittyCount = 0;
     this.state.trumpSuit = null;
-    this.state.robInfo = null;
-    this.state.selectedRobCardId = null;
+    this.state.highBid = 0;
+    this.state.highBidder = null;
+    this.state.passedSeats = Array(count).fill(false);
+    this.state.bidsPlacedCount = 0;
+    this.state.discardDone = Array(count).fill(false);
+    this.state.pendingDiscards = Array(count).fill(null);
+    this.state.selectedDiscardIds = [];
     this.state.trick = [];
-    this.state.tricksWon = [0, 0];
+    this.state.allTricks = [];
+    this.state.tricksWon = Array(count).fill(0);
 
     this.ui.hideSummary();
+    this.hideSuitPicker();
     this.ui.clearTable();
     this.updateHudAndPlates();
     this.ui.setStatus(`Dealing Hand #${this.state.handNumber}…`);
 
     const deckRect = getRelativeRect(this.ui.dom.deckStack, this.ui.dom.fxLayer);
-    const nonDealer = this.state.dealerIndex === 0 ? 1 : 0;
-    const packets = [
-      { seat: nonDealer, count: 3 },
-      { seat: this.state.dealerIndex, count: 3 },
-      { seat: nonDealer, count: 2 },
-      { seat: this.state.dealerIndex, count: 2 },
-    ];
+    const kittyRect = getRelativeRect(this.ui.dom.trumpCardSlot, this.ui.dom.fxLayer);
+    const startSeat = (this.state.dealerIndex + 1) % count;
 
-    const spreadStep = Math.min(32, deckRect.width * 0.42);
-    const dealtCounts = [0, 0];
+    const rounds = [3, 2];
+    const dealtCounts = Array(count).fill(0);
 
-    for (const pkt of packets) {
-      for (let i = 0; i < pkt.count; i++) {
+    for (let r = 0; r < rounds.length; r++) {
+      const pkt = rounds[r];
+      for (let offset = 0; offset < count; offset++) {
         if (this.destroyed) return;
-        const seat = pkt.seat;
+        const seat = (startSeat + offset) % count;
         const isMe = seat === this.state.mySeat;
-        const card = hands[seat][dealtCounts[seat]++];
         const targetRect = this.ui.getSeatTargetRect(seat, this.state.mySeat);
 
         sound.playDeal();
         flyCard({
           fxLayer: this.ui.dom.fxLayer,
-          card: isMe ? card : null,
+          card: null,
           fromRect: deckRect,
-          toRect: {
-            ...targetRect,
-            cx: targetRect.cx + (dealtCounts[seat] - 3) * spreadStep,
-          },
+          toRect: targetRect,
           startFaceUp: false,
-          endFaceUp: isMe,
-          duration: 280,
-          arcLift: isMe ? 18 : 12,
+          endFaceUp: false,
+          duration: 240,
+          arcLift: 16,
           cardWidth: deckRect.width,
           cardHeight: deckRect.height,
           keepScale: true,
         });
 
-        await wait(80);
+        await wait(65);
         if (this.destroyed) return;
-        this.state.hands[seat].push(card);
+        for (let k = 0; k < pkt; k++) {
+          this.state.hands[seat].push(hands[seat][dealtCounts[seat]++] || null);
+        }
+        if (isMe) {
+          this.state.hands[seat] = sortHand(this.state.hands[seat], null);
+        }
         this.renderHands();
       }
-      await wait(80);
+
+      if (r === 0) {
+        sound.playDeal();
+        await flyCard({
+          fxLayer: this.ui.dom.fxLayer,
+          card: null,
+          fromRect: deckRect,
+          toRect: kittyRect,
+          startFaceUp: false,
+          endFaceUp: false,
+          duration: 260,
+          arcLift: 18,
+          cardWidth: deckRect.width,
+          cardHeight: deckRect.height,
+          keepScale: true,
+        });
+        if (this.destroyed) return;
+        this.state.kittyCount = KITTY_SIZE;
+        this.renderKittyAndTrumpPedestal();
+      }
     }
 
-    await wait(220);
+    await wait(200);
     if (this.destroyed) return;
 
-    const trumpSlotRect = getRelativeRect(this.ui.dom.trumpCardSlot, this.ui.dom.fxLayer);
-    sound.playFlip();
-    await flyCard({
-      fxLayer: this.ui.dom.fxLayer,
-      card: turnedCard,
-      fromRect: deckRect,
-      toRect: trumpSlotRect,
-      startFaceUp: false,
-      endFaceUp: true,
-      duration: 440,
-      arcLift: 26,
-      isTrump: true,
-      cardWidth: deckRect.width,
-      cardHeight: deckRect.height,
-      keepScale: true,
-    });
+    this.state.busy = false;
+    this.state.phase = 'bidding';
+    this.state.currentTurn = (this.state.dealerIndex + 1) % count;
+    this.enterBiddingTurn();
+  }
+
+  // ==========================================================================
+  // Bidding Phase (15, 20, 25, 30 or Pass; Dealer Forced 15 if All Pass)
+  // ==========================================================================
+
+  countActiveBidders() {
+    return this.state.passedSeats.filter((p) => !p).length;
+  }
+
+  findNextBidder(fromSeat) {
+    const count = this.playerCount();
+    for (let step = 1; step <= count; step++) {
+      const s = (fromSeat + step) % count;
+      if (!this.state.passedSeats[s]) return s;
+    }
+    return -1;
+  }
+
+  enterBiddingTurn() {
     if (this.destroyed) return;
+    const seat = this.state.currentTurn;
+    const isForcedDealer =
+      this.state.highBid === 0 &&
+      seat === this.state.dealerIndex &&
+      this.countActiveBidders() === 1;
 
-    this.state.turnedCard = turnedCard;
-    this.state.trumpSuit = turnedCard.suit;
-    this.state.hands[this.state.mySeat] = sortHand(this.state.hands[this.state.mySeat], this.state.trumpSuit);
-
-    this.renderTurnedTrumpSlot();
-    this.renderTrumpInfo();
+    this.updateHudAndPlates();
     this.renderHands();
 
-    this.ui.dom.selfHand.querySelectorAll('.card-3d').forEach((el, idx) => {
-      const card = this.state.hands[this.state.mySeat][idx];
-      if (card) {
-        setCardTrumpState(el, {
-          isTrump: isTrump(card, this.state.trumpSuit),
-          trumpTitle: isAceOfHearts(card) ? 'Ace of Hearts — Always 3rd-Best Trump' : 'Trump Card',
-        });
-      }
-    });
+    if (seat === this.state.mySeat) {
+      const { bids, canPass } = getLegalBids(this.state.highBid, { isForcedDealer });
+      this.ui.setStatus(
+        isForcedDealer
+          ? 'Everyone passed — Dealer must bid at least 15!'
+          : this.state.highBid === 0
+          ? 'Your turn to Bid (15–30) or Pass'
+          : `Current bid is ${this.state.highBid} — Bid higher or Pass`
+      );
 
-    await wait(220);
-    if (this.destroyed) return;
-    this.state.busy = false;
+      const wrap = document.createElement('div');
+      wrap.className = 'rob-bar bid-bar';
+      wrap.innerHTML = `
+        <span class="rob-prompt">${isForcedDealer ? 'Dealer Forced Bid:' : 'Your Bid:'}</span>
+        <div class="rob-actions bid-actions">
+          ${canPass ? '<button class="btn btn-ghost btn-sm" data-bid="0" data-assist-action="pass" type="button">Pass</button>' : ''}
+          ${bids
+            .map(
+              (b) =>
+                `<button class="btn btn-gold btn-sm" data-bid="${b}" data-assist-action="bid-${b}" type="button">${b}</button>`
+            )
+            .join('')}
+        </div>
+      `;
 
-    if (robInfo) {
-      this.state.phase = 'robbing';
-      this.state.robInfo = robInfo;
-      this.updateHudAndPlates();
-      this.updateRobBar();
-      this.renderHands();
-
-      if (robInfo.playerIndex === this.state.mySeat) {
-        this.ui.setStatus(`Trump is ${SUIT_META[this.state.trumpSuit].name} — Rob or Turn Down?`);
-      } else {
-        const name = this.state.roster[robInfo.playerIndex]?.name || 'Opponent';
-        this.ui.setStatus(`${name} may rob the trump…`);
-        if (this.isAuthoritative() && this.isSeatBot(robInfo.playerIndex)) {
-          await wait(780);
-          if (this.destroyed) return;
-          const decision = chooseAiRob(
-            this.state.hands[robInfo.playerIndex],
-            this.state.turnedCard,
-            this.state.trumpSuit
-          );
-          await this.resolveRobAuthoritative(robInfo.playerIndex, decision);
-        }
-      }
+      wrap.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => this.submitBid(Number(btn.dataset.bid)));
+      });
+      this.ui.setActionBar(wrap);
+      this.refreshAssist();
     } else {
-      this.beginPlayingPhase();
+      this.ui.clearActionBar();
+      const name = this.state.roster[seat]?.name || `Seat ${seat + 1}`;
+      this.ui.setStatus(`Waiting for ${name} to bid…`);
+
+      if (this.isAuthoritative() && this.isSeatBot(seat)) {
+        setTimeout(async () => {
+          if (this.destroyed || this.state.phase !== 'bidding' || this.state.currentTurn !== seat) return;
+          const bid = chooseAiBid(this.state.hands[seat], this.state.highBid, { isForcedDealer });
+          await this.resolveBidAuthoritative(seat, bid);
+        }, 620);
+      }
     }
   }
+
+  async submitBid(amount) {
+    if (this.state.busy || this.state.phase !== 'bidding' || this.state.currentTurn !== this.state.mySeat) {
+      return;
+    }
+    this.ui.clearActionBar();
+    if (this.isAuthoritative()) {
+      await this.resolveBidAuthoritative(this.state.mySeat, amount);
+    } else {
+      this.state.busy = true;
+      this.network.sendToHost({ type: 'ff-bid', amount });
+    }
+  }
+
+  async resolveBidAuthoritative(seat, amount) {
+    if (this.destroyed || this.state.phase !== 'bidding' || this.state.currentTurn !== seat) return;
+
+    const isForcedDealer =
+      this.state.highBid === 0 &&
+      seat === this.state.dealerIndex &&
+      this.countActiveBidders() === 1;
+
+    const { bids, canPass } = getLegalBids(this.state.highBid, { isForcedDealer });
+    let validAmount = 0;
+    if (amount === 0 && canPass) {
+      validAmount = 0;
+    } else if (bids.includes(amount)) {
+      validAmount = amount;
+    } else if (!canPass && bids.length > 0) {
+      validAmount = bids[0];
+    } else {
+      return;
+    }
+
+    if (validAmount === 0) {
+      this.state.passedSeats[seat] = true;
+    } else {
+      this.state.highBid = validAmount;
+      this.state.highBidder = seat;
+      this.state.bidsPlacedCount += 1;
+    }
+
+    // Check if auction is complete
+    const activeBidders = this.countActiveBidders();
+    const auctionWon =
+      this.state.highBid >= MAX_BID ||
+      (this.state.highBidder !== null && activeBidders <= 1);
+
+    const nextSeat = auctionWon ? this.state.highBidder : this.findNextBidder(seat);
+
+    if (this.state.mode === 'host') {
+      this.network.broadcast({
+        type: 'ff-bid-event',
+        seat,
+        amount: validAmount,
+        highBid: this.state.highBid,
+        highBidder: this.state.highBidder,
+        passedSeats: this.state.passedSeats,
+        auctionWon,
+        nextSeat,
+      });
+    }
+
+    await this.animateBidEvent({
+      seat,
+      amount: validAmount,
+      auctionWon,
+      nextSeat,
+    });
+  }
+
+  async animateBidEvent({ seat, amount, auctionWon, nextSeat }) {
+    if (this.destroyed) return;
+    const name = this.state.roster[seat]?.name || `Seat ${seat + 1}`;
+
+    if (amount === 0) {
+      sound.playFold();
+      if (seat !== this.state.mySeat) this.ui.showSeatBubble(seat, 'Pass', 'neutral', 1800);
+      this.ui.setStatus(`${name} passed.`);
+    } else {
+      sound.playChip();
+      if (seat !== this.state.mySeat) this.ui.showSeatBubble(seat, `Bid ${amount}`, 'gold', 2000);
+      this.ui.setStatus(`${name} bids ${amount}!`);
+    }
+
+    this.updateHudAndPlates();
+    await wait(420);
+    if (this.destroyed) return;
+
+    if (auctionWon) {
+      this.state.phase = 'choose-trump';
+      this.state.currentTurn = this.state.highBidder;
+      this.state.busy = false;
+      this.enterChooseTrumpPhase();
+    } else {
+      this.state.currentTurn = nextSeat;
+      this.state.busy = false;
+      this.enterBiddingTurn();
+    }
+  }
+
+  // ==========================================================================
+  // Choose Trump Suit Popup (Winner Picks Suit -> Receives 3-Card Kitty)
+  // ==========================================================================
+
+  hideSuitPicker() {
+    if (this.suitModal) this.suitModal.classList.add('hidden');
+  }
+
+  enterChooseTrumpPhase() {
+    if (this.destroyed) return;
+    const bidder = this.state.highBidder;
+    const bidderName = this.state.roster[bidder]?.name || 'Bidder';
+    this.updateHudAndPlates();
+    this.renderHands();
+
+    if (bidder === this.state.mySeat) {
+      this.ui.setStatus(`You won the bid (${this.state.highBid})! Choose the trump suit.`);
+      this.showSuitPickerModal();
+      this.refreshAssist();
+    } else {
+      this.hideSuitPicker();
+      this.ui.setStatus(`${bidderName} won the bid (${this.state.highBid}) — choosing trump suit…`);
+      if (this.isAuthoritative() && this.isSeatBot(bidder)) {
+        setTimeout(async () => {
+          if (this.destroyed || this.state.phase !== 'choose-trump') return;
+          const suit = chooseAiTrumpSuit(this.state.hands[bidder]);
+          await this.resolveTrumpChoiceAuthoritative(bidder, suit);
+        }, 720);
+      }
+    }
+  }
+
+  showSuitPickerModal() {
+    if (!this.suitModal || !this.suitGrid) return;
+    this.suitSubtitle.textContent = `You won the bid for ${this.state.highBid} — pick the trump suit, then collect the 3-card kitty!`;
+
+    this.suitGrid.innerHTML = SUITS.map((s) => {
+      const m = SUIT_META[s];
+      return `
+        <button type="button" class="suit-pick-btn${m.color === 'red' ? ' is-red' : ''}" data-suit="${s}" data-assist-action="suit-${s}">
+          <span class="suit-pick-sym">${m.symbol}</span>
+          <span class="suit-pick-name">${m.name}</span>
+        </button>
+      `;
+    }).join('');
+
+    this.suitGrid.querySelectorAll('.suit-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.submitTrumpChoice(btn.dataset.suit));
+    });
+
+    this.suitModal.classList.remove('hidden');
+  }
+
+  async submitTrumpChoice(suit) {
+    if (this.state.busy || this.state.phase !== 'choose-trump' || this.state.highBidder !== this.state.mySeat) {
+      return;
+    }
+    this.hideSuitPicker();
+    if (this.isAuthoritative()) {
+      await this.resolveTrumpChoiceAuthoritative(this.state.mySeat, suit);
+    } else {
+      this.state.busy = true;
+      this.network.sendToHost({ type: 'ff-trump', suit });
+    }
+  }
+
+  async resolveTrumpChoiceAuthoritative(seat, suit) {
+    if (this.destroyed || this.state.phase !== 'choose-trump' || seat !== this.state.highBidder) return;
+    if (!SUITS.includes(suit)) return;
+
+    this.state.trumpSuit = suit;
+    const kittyCards = this.state.kitty.slice();
+    this.state.kitty = [];
+    this.state.kittyCount = 0;
+
+    // Add 3-card kitty to bidder's hand (now 8 cards) and re-sort all hands by trump
+    this.state.hands[seat] = sortHand([...this.state.hands[seat], ...kittyCards], suit);
+    for (let s = 0; s < this.playerCount(); s++) {
+      if (s !== seat) {
+        this.state.hands[s] = sortHand(this.state.hands[s], suit);
+      }
+    }
+
+    if (this.state.mode === 'host') {
+      for (let s = 1; s < this.playerCount(); s++) {
+        if (this.isSeatBot(s)) continue;
+        this.network.sendToSeat(s, {
+          type: 'ff-trump-chosen',
+          bidderSeat: seat,
+          suit,
+          yourHand: this.state.hands[s],
+          kittyCount: kittyCards.length,
+        });
+      }
+    }
+
+    await this.animateKittyToBidder(seat, suit, kittyCards.length);
+    if (this.destroyed) return;
+    this.enterDiscardPhase();
+  }
+
+  async animateKittyToBidder(bidderSeat, suit, kittyCount) {
+    this.state.busy = true;
+    this.hideSuitPicker();
+    const meta = SUIT_META[suit];
+    const bName = this.state.roster[bidderSeat]?.name || 'Bidder';
+
+    sound.playRob();
+    this.ui.setStatus(`${bName} chose ${meta.name} ${meta.symbol} as Trump and takes the 3-card Kitty!`);
+    if (bidderSeat !== this.state.mySeat) {
+      this.ui.showSeatBubble(bidderSeat, `Trump ${meta.symbol}!`, 'gold', 2400);
+    }
+
+    const kittyRect = getRelativeRect(this.ui.dom.trumpCardSlot, this.ui.dom.fxLayer);
+    const targetRect = this.ui.getSeatTargetRect(bidderSeat, this.state.mySeat);
+
+    this.state.kittyCount = 0;
+    this.renderKittyAndTrumpPedestal();
+
+    for (let i = 0; i < kittyCount; i++) {
+      flyCard({
+        fxLayer: this.ui.dom.fxLayer,
+        card: null,
+        fromRect: kittyRect,
+        toRect: targetRect,
+        startFaceUp: false,
+        endFaceUp: false,
+        duration: 300,
+        arcLift: 20,
+        cardWidth: kittyRect.width,
+        cardHeight: kittyRect.height,
+        keepScale: true,
+      });
+      await wait(85);
+    }
+
+    await wait(240);
+    if (this.destroyed) return;
+    this.state.busy = false;
+  }
+
+  // ==========================================================================
+  // Discard & Redraw Phase (All Players Keep >= 1 Card, Redraw Back to 5)
+  // ==========================================================================
+
+  enterDiscardPhase() {
+    if (this.destroyed) return;
+    const count = this.playerCount();
+    this.state.phase = 'discarding';
+    this.state.discardDone = Array(count).fill(false);
+    this.state.pendingDiscards = Array(count).fill(null);
+    this.state.selectedDiscardIds = [];
+
+    this.updateHudAndPlates();
+    this.renderHands();
+    this.renderDiscardBar();
+
+    // Bots immediately choose their discards on the authoritative host
+    if (this.isAuthoritative()) {
+      for (let s = 0; s < count; s++) {
+        if (this.isSeatBot(s)) {
+          const botDiscards = chooseAiDiscards(this.state.hands[s], this.state.trumpSuit);
+          this.state.pendingDiscards[s] = botDiscards.map((c) => c.id);
+          this.state.discardDone[s] = true;
+        }
+      }
+      this.updateHudAndPlates();
+    }
+  }
+
+  toggleDiscardCard(cardId) {
+    const myHand = this.state.hands[this.state.mySeat] || [];
+    const { maxDiscard } = getDiscardLimits(myHand.length);
+    const idx = this.state.selectedDiscardIds.indexOf(cardId);
+    if (idx !== -1) {
+      this.state.selectedDiscardIds.splice(idx, 1);
+    } else if (this.state.selectedDiscardIds.length < maxDiscard) {
+      this.state.selectedDiscardIds.push(cardId);
+    }
+    this.renderHands();
+    this.renderDiscardBar();
+  }
+
+  renderDiscardBar() {
+    const me = this.state.mySeat;
+    if (this.state.phase !== 'discarding') {
+      this.ui.clearActionBar();
+      return;
+    }
+
+    if (this.state.discardDone[me]) {
+      this.ui.clearActionBar();
+      this.ui.setStatus('Discards locked in — waiting for other players…');
+      return;
+    }
+
+    const myHand = this.state.hands[me] || [];
+    const { minDiscard, maxDiscard } = getDiscardLimits(myHand.length);
+    const sel = this.state.selectedDiscardIds.length;
+    const valid = sel >= minDiscard && sel <= maxDiscard;
+    const kept = myHand.length - sel;
+    const willDraw = Math.max(0, HAND_SIZE - kept);
+
+    this.ui.setStatus(
+      minDiscard > 0
+        ? `Bid Winner: discard ${minDiscard}–${maxDiscard} cards (keep at least 1), then draw back to 5.`
+        : `Select 0–${maxDiscard} cards to discard & redraw back to 5.`
+    );
+
+    const wrap = document.createElement('div');
+    wrap.className = 'rob-bar';
+    const btnLabel =
+      sel === 0
+        ? 'Keep All 5'
+        : willDraw > 0
+        ? `Discard ${sel} & Draw ${willDraw}`
+        : `Discard ${sel} (Keep 5)`;
+
+    wrap.innerHTML = `
+      <span class="rob-prompt">Selected ${sel} (${minDiscard}–${maxDiscard} allowed • Keep ${kept})</span>
+      <div class="rob-actions">
+        <button class="btn btn-gold btn-sm" id="ff-confirm-discard" data-assist-action="confirm-discard" type="button" ${valid ? '' : 'disabled'}>
+          ${btnLabel}
+        </button>
+      </div>
+    `;
+    wrap.querySelector('#ff-confirm-discard').addEventListener('click', () => this.submitDiscards());
+    this.ui.setActionBar(wrap);
+    this.refreshAssist();
+  }
+
+  async submitDiscards() {
+    const me = this.state.mySeat;
+    const myHand = this.state.hands[me] || [];
+    const { minDiscard, maxDiscard } = getDiscardLimits(myHand.length);
+    const ids = this.state.selectedDiscardIds.slice();
+    if (this.state.busy || ids.length < minDiscard || ids.length > maxDiscard) return;
+
+    this.state.discardDone[me] = true;
+    this.state.selectedDiscardIds = [];
+    this.ui.clearActionBar();
+    this.ui.clearAssist();
+
+    if (this.isAuthoritative()) {
+      await this.recordDiscardAuthoritative(me, ids);
+    } else {
+      this.renderHands();
+      this.renderDiscardBar();
+      this.network.sendToHost({ type: 'ff-discard', cardIds: ids });
+    }
+  }
+
+  async recordDiscardAuthoritative(seat, cardIds) {
+    if (this.destroyed || this.state.phase !== 'discarding') return;
+    const hand = this.state.hands[seat] || [];
+    const { minDiscard, maxDiscard } = getDiscardLimits(hand.length);
+    if (!Array.isArray(cardIds) || cardIds.length < minDiscard || cardIds.length > maxDiscard) return;
+
+    this.state.pendingDiscards[seat] = cardIds.slice();
+    this.state.discardDone[seat] = true;
+    this.updateHudAndPlates();
+
+    // Check if ALL seats have confirmed discards
+    if (!this.state.discardDone.every(Boolean)) {
+      this.renderHands();
+      this.renderDiscardBar();
+      return;
+    }
+
+    // Apply discards & deal replacement cards back up to HAND_SIZE (5) clockwise from left of dealer
+    const count = this.playerCount();
+    const drawCounts = Array(count).fill(0);
+    const discardCounts = Array(count).fill(0);
+    const startSeat = (this.state.dealerIndex + 1) % count;
+
+    for (let s = 0; s < count; s++) {
+      const toRemove = new Set(this.state.pendingDiscards[s] || []);
+      discardCounts[s] = toRemove.size;
+      this.state.hands[s] = this.state.hands[s].filter((c) => !toRemove.has(c.id));
+    }
+
+    for (let offset = 0; offset < count; offset++) {
+      const s = (startSeat + offset) % count;
+      const needed = Math.max(0, HAND_SIZE - this.state.hands[s].length);
+      drawCounts[s] = needed;
+      for (let i = 0; i < needed; i++) {
+        const nextCard = this.state.deck.shift();
+        if (nextCard) this.state.hands[s].push(nextCard);
+      }
+      this.state.hands[s] = sortHand(this.state.hands[s], this.state.trumpSuit);
+    }
+
+    if (this.state.mode === 'host') {
+      for (let s = 1; s < count; s++) {
+        if (this.isSeatBot(s)) continue;
+        this.network.sendToSeat(s, {
+          type: 'ff-redrawn',
+          yourHand: this.state.hands[s],
+          discardCounts,
+          drawCounts,
+        });
+      }
+    }
+
+    await this.animateRedraw(discardCounts, drawCounts);
+    if (this.destroyed) return;
+    this.beginPlayingPhase();
+  }
+
+  async animateRedraw(discardCounts, drawCounts) {
+    this.state.busy = true;
+    this.ui.clearActionBar();
+    this.ui.setStatus('Dealing replacement cards…');
+
+    const count = this.playerCount();
+    const deckRect = getRelativeRect(this.ui.dom.deckStack, this.ui.dom.fxLayer);
+    const startSeat = (this.state.dealerIndex + 1) % count;
+
+    for (let offset = 0; offset < count; offset++) {
+      if (this.destroyed) return;
+      const s = (startSeat + offset) % count;
+      const drew = drawCounts[s] || 0;
+      const disc = discardCounts[s] || 0;
+
+      if (s !== this.state.mySeat) {
+        this.ui.showSeatBubble(
+          s,
+          drew > 0 ? `Drew ${drew}` : disc > 0 ? `Discarded ${disc}` : 'Kept 5',
+          'neutral',
+          1800
+        );
+      }
+
+      if (drew > 0) {
+        const toRect = this.ui.getSeatTargetRect(s, this.state.mySeat);
+        sound.playDeal();
+        flyCard({
+          fxLayer: this.ui.dom.fxLayer,
+          card: null,
+          fromRect: deckRect,
+          toRect,
+          startFaceUp: false,
+          endFaceUp: false,
+          duration: 260,
+          arcLift: 16,
+          cardWidth: deckRect.width,
+          cardHeight: deckRect.height,
+          keepScale: true,
+        });
+        await wait(95);
+      }
+    }
+
+    await wait(240);
+    if (this.destroyed) return;
+    this.state.busy = false;
+  }
+
+  // ==========================================================================
+  // Trick Play Phase (5 Tricks)
+  // ==========================================================================
 
   beginPlayingPhase() {
     if (this.destroyed) return;
     this.state.phase = 'playing';
-    this.state.robInfo = null;
-    this.state.selectedRobCardId = null;
-    this.state.currentTurn = this.state.dealerIndex === 0 ? 1 : 0;
+    this.state.currentTurn = (this.state.dealerIndex + 1) % this.playerCount();
+    this.state.busy = false;
     this.ui.clearActionBar();
     this.updateHudAndPlates();
     this.renderHands();
+    this.promptCurrentPlayTurn();
+  }
 
+  promptCurrentPlayTurn() {
+    if (this.destroyed) return;
+    const seat = this.state.currentTurn;
     const meta = SUIT_META[this.state.trumpSuit];
-    if (this.state.currentTurn === this.state.mySeat) {
-      this.ui.setStatus(`Trump is ${meta.name} ${meta.symbol} — Your lead!`);
+    this.updateHudAndPlates();
+    this.renderHands();
+
+    if (seat === this.state.mySeat) {
+      this.ui.setStatus(
+        this.state.trick.length === 0
+          ? `Trump is ${meta.name} ${meta.symbol} — Your lead!`
+          : `Your turn to follow ${cardLabel(this.state.trick[0].card)}`
+      );
     } else {
-      const name = this.state.roster[this.state.currentTurn]?.name || 'Opponent';
-      this.ui.setStatus(`Trump is ${meta.name} ${meta.symbol} — ${name}'s lead`);
-      if (this.isAuthoritative() && this.isSeatBot(this.state.currentTurn)) {
-        this.scheduleAiPlay();
+      const name = this.state.roster[seat]?.name || `Seat ${seat + 1}`;
+      this.ui.setStatus(`Waiting for ${name}…`);
+      if (this.isAuthoritative() && this.isSeatBot(seat)) {
+        setTimeout(async () => {
+          if (this.destroyed || this.state.phase !== 'playing' || this.state.currentTurn !== seat) return;
+          const card = chooseAiCard(this.state.hands[seat], this.state.trick, this.state.trumpSuit, {
+            seatIndex: seat,
+            playerCount: this.playerCount(),
+          });
+          if (card) {
+            await this.executeCardPlayAuthoritative(seat, card.id);
+          }
+        }, 580);
       }
     }
-  }
-
-  async resolveRobAuthoritative(playerIndex, decision) {
-    if (
-      this.destroyed ||
-      this.state.phase !== 'robbing' ||
-      !this.state.robInfo ||
-      this.state.robInfo.playerIndex !== playerIndex
-    ) {
-      return;
-    }
-
-    let newHandForGuest = null;
-    if (decision.action === 'rob') {
-      const hand = this.state.hands[playerIndex];
-      const idx = hand.findIndex((c) => c.id === decision.discardId);
-      if (idx === -1) return;
-      hand.splice(idx, 1);
-      hand.push(this.state.turnedCard);
-      this.state.hands[playerIndex] = sortHand(hand, this.state.trumpSuit);
-      if (playerIndex === 1) newHandForGuest = this.state.hands[1];
-    }
-
-    if (this.state.mode === 'host') {
-      this.network.sendToSeat(1, {
-        type: 'ff-rob-result',
-        playerIndex,
-        action: decision.action,
-        yourHand: newHandForGuest,
-      });
-    }
-
-    await this.animateRobOutcome(playerIndex, decision.action);
-    this.beginPlayingPhase();
-  }
-
-  async animateRobOutcome(playerIndex, action) {
-    if (this.destroyed) return;
-    this.state.busy = true;
-    this.ui.clearActionBar();
-
-    const isMe = playerIndex === this.state.mySeat;
-    const trumpRect = getRelativeRect(this.ui.dom.trumpCardSlot, this.ui.dom.fxLayer);
-    const deckRect = getRelativeRect(this.ui.dom.deckStack, this.ui.dom.fxLayer);
-    const handRect = this.ui.getSeatTargetRect(playerIndex, this.state.mySeat);
-    const pName = this.state.roster[playerIndex]?.name || 'Player';
-
-    if (action === 'rob') {
-      sound.playRob();
-      this.ui.setStatus(`${pName} robbed ${cardLabel(this.state.turnedCard)}!`);
-      if (!isMe) this.ui.showSeatBubble(playerIndex, 'Robbed Trump!', 'gold');
-
-      const takenCard = this.state.turnedCard;
-      this.state.turnedCard = null;
-      this.renderTurnedTrumpSlot();
-
-      await Promise.all([
-        flyCard({
-          fxLayer: this.ui.dom.fxLayer,
-          card: null,
-          fromRect: handRect,
-          toRect: deckRect,
-          startFaceUp: false,
-          endFaceUp: false,
-          duration: 390,
-          arcLift: 20,
-          cardWidth: deckRect.width,
-          cardHeight: deckRect.height,
-          keepScale: true,
-        }),
-        flyCard({
-          fxLayer: this.ui.dom.fxLayer,
-          card: takenCard,
-          fromRect: trumpRect,
-          toRect: handRect,
-          startFaceUp: true,
-          endFaceUp: isMe,
-          duration: 430,
-          arcLift: 26,
-          isTrump: true,
-          cardWidth: trumpRect.width,
-          cardHeight: trumpRect.height,
-          keepScale: true,
-        }),
-      ]);
-    } else {
-      sound.playFlip();
-      this.ui.setStatus(`${pName} turned down the trump.`);
-      if (!isMe) this.ui.showSeatBubble(playerIndex, 'Turned Down', 'neutral');
-      this.state.turnedFaceDown = true;
-      const cardEl = this.ui.dom.trumpCardSlot.querySelector('.card-3d');
-      if (cardEl) cardEl.classList.add('is-facedown');
-      await wait(480);
-    }
-
-    if (this.destroyed) return;
-    this.renderHands();
-    await wait(200);
-    this.state.busy = false;
   }
 
   async handleSelfCardClick(card, cardEl) {
@@ -654,49 +1162,38 @@ export class FortyFiveController {
     }
   }
 
-  async executeCardPlayAuthoritative(playerIndex, cardId, customFromRect = null) {
-    if (this.destroyed || this.state.phase !== 'playing' || this.state.currentTurn !== playerIndex) return;
+  async executeCardPlayAuthoritative(seat, cardId, customFromRect = null) {
+    if (this.destroyed || this.state.phase !== 'playing' || this.state.currentTurn !== seat) return;
 
-    const hand = this.state.hands[playerIndex];
+    const hand = this.state.hands[seat];
     const idx = hand.findIndex((c) => c.id === cardId);
     if (idx === -1) return;
 
     const card = hand[idx];
-    const leadCard = this.state.trick.length === 1 ? this.state.trick[0].card : null;
+    const leadCard = this.state.trick.length > 0 ? this.state.trick[0].card : null;
     const legal = getLegalPlays(hand, leadCard, this.state.trumpSuit);
     if (!legal.some((c) => c.id === card.id)) return;
 
     hand.splice(idx, 1);
 
     if (this.state.mode === 'host') {
-      this.network.sendToSeat(1, { type: 'ff-played', playerIndex, card });
+      this.network.broadcast({ type: 'ff-played', playerIndex: seat, card });
     }
 
-    await this.animateCardPlayed(playerIndex, card, customFromRect);
+    await this.animateCardPlayed(seat, card, customFromRect);
     if (this.destroyed) return;
 
-    if (this.state.trick.length === 2) {
+    if (this.state.trick.length === this.playerCount()) {
       await this.resolveTrickAuthoritative();
     } else {
-      this.state.currentTurn = playerIndex === 0 ? 1 : 0;
-      this.updateHudAndPlates();
-      this.renderHands();
-
-      if (this.state.currentTurn === this.state.mySeat) {
-        this.ui.setStatus(`Your turn to follow ${cardLabel(card)}`);
-      } else {
-        const nextName = this.state.roster[this.state.currentTurn]?.name || 'Opponent';
-        this.ui.setStatus(`Waiting for ${nextName}…`);
-        if (this.isAuthoritative() && this.isSeatBot(this.state.currentTurn)) {
-          this.scheduleAiPlay();
-        }
-      }
+      this.state.currentTurn = (seat + 1) % this.playerCount();
+      this.promptCurrentPlayTurn();
     }
   }
 
-  async animateCardPlayed(playerIndex, card, customFromRect = null) {
+  async animateCardPlayed(seat, card, customFromRect = null) {
     this.state.busy = true;
-    const isMe = playerIndex === this.state.mySeat;
+    const isMe = seat === this.state.mySeat;
 
     let fromRect = customFromRect;
     if (!fromRect) {
@@ -704,13 +1201,12 @@ export class FortyFiveController {
         const el = this.ui.dom.selfHand.querySelector(`[data-card-id="${card.id}"]`);
         fromRect = getRelativeRect(el || this.ui.dom.selfHand, this.ui.dom.fxLayer);
       } else {
-        fromRect = this.ui.getSeatTargetRect(playerIndex, this.state.mySeat);
+        fromRect = this.ui.getSeatTargetRect(seat, this.state.mySeat);
       }
     }
 
-    const slot = this.ui.getTrickSlotEl(playerIndex);
+    const slot = this.ui.getTrickSlotEl(seat);
     const toRect = getRelativeRect(slot, this.ui.dom.fxLayer);
-
     this.renderHands();
     sound.playCard();
 
@@ -721,17 +1217,15 @@ export class FortyFiveController {
       toRect,
       startFaceUp: isMe,
       endFaceUp: true,
-      duration: 360,
-      startRot: isMe ? -3 : 6,
-      endRot: isMe ? 4 : -5,
-      arcLift: 24,
+      duration: 340,
+      arcLift: 22,
       isTrump: isTrump(card, this.state.trumpSuit),
       cardWidth: toRect.width,
       cardHeight: toRect.height,
     });
 
     if (this.destroyed) return;
-    this.state.trick.push({ playerIndex, card });
+    this.state.trick.push({ playerIndex: seat, card });
     this.renderTrickSlots();
     this.state.busy = false;
   }
@@ -739,29 +1233,57 @@ export class FortyFiveController {
   async resolveTrickAuthoritative() {
     this.state.phase = 'resolving';
     this.state.busy = true;
+
     const winnerSeat = determineTrickWinner(this.state.trick, this.state.trumpSuit);
     this.state.tricksWon[winnerSeat] += 1;
+    this.state.allTricks.push({ trick: this.state.trick.slice(), winnerSeat });
 
-    const isHandOver = this.state.tricksWon[0] + this.state.tricksWon[1] === 5;
-    let handResult = null;
-    let matchWinner = null;
+    const totalTricks = this.state.allTricks.length;
+    const isHandOver = totalTricks >= HAND_SIZE;
+
+    let handSummary = null;
+    let highTrumpAward = null;
+    let matchWinnerTeam = null;
 
     if (isHandOver) {
-      handResult = scoreHand(this.state.tricksWon, this.state.scoringMode);
-      this.state.scores[handResult.winnerIndex] += handResult.points;
-      if (this.state.scores[handResult.winnerIndex] >= TARGET_SCORE) {
-        matchWinner = handResult.winnerIndex;
+      highTrumpAward = findHighTrumpAward(this.state.allTricks, this.state.trumpSuit);
+      handSummary = scoreAuctionHand({
+        playerCount: this.playerCount(),
+        tricksWonBySeat: this.state.tricksWon,
+        highTrumpSeat: highTrumpAward?.seatIndex ?? null,
+        bidderSeat: this.state.highBidder,
+        bidAmount: this.state.highBid,
+      });
+
+      for (let t = 0; t < this.state.scores.length; t++) {
+        this.state.scores[t] += handSummary.teamDeltas[t];
+      }
+
+      // Check 120 winner (if bidder made bid and crossed 120, bidder wins first!)
+      if (handSummary.bidderMade && this.state.scores[handSummary.bidderTeam] >= TARGET_SCORE) {
+        matchWinnerTeam = handSummary.bidderTeam;
+      } else {
+        let bestTeam = null;
+        for (let t = 0; t < this.state.scores.length; t++) {
+          if (this.state.scores[t] >= TARGET_SCORE) {
+            if (bestTeam === null || this.state.scores[t] > this.state.scores[bestTeam]) {
+              bestTeam = t;
+            }
+          }
+        }
+        matchWinnerTeam = bestTeam;
       }
     }
 
     if (this.state.mode === 'host') {
-      this.network.sendToSeat(1, {
+      this.network.broadcast({
         type: 'ff-trick-resolved',
         winnerSeat,
         tricksWon: this.state.tricksWon,
-        handResult,
         scores: this.state.scores,
-        matchWinner,
+        handSummary,
+        highTrumpAward,
+        matchWinnerTeam,
       });
     }
 
@@ -769,23 +1291,12 @@ export class FortyFiveController {
     if (this.destroyed) return;
 
     if (isHandOver) {
-      this.showHandSummary(handResult, matchWinner);
+      this.showHandSummary(handSummary, highTrumpAward, matchWinnerTeam);
     } else {
       this.state.phase = 'playing';
       this.state.currentTurn = winnerSeat;
       this.state.busy = false;
-      this.updateHudAndPlates();
-      this.renderHands();
-
-      if (winnerSeat === this.state.mySeat) {
-        this.ui.setStatus('You lead the next trick!');
-      } else {
-        const wName = this.state.roster[winnerSeat]?.name || 'Opponent';
-        this.ui.setStatus(`${wName} leads next…`);
-        if (this.isAuthoritative() && this.isSeatBot(winnerSeat)) {
-          this.scheduleAiPlay();
-        }
-      }
+      this.promptCurrentPlayTurn();
     }
   }
 
@@ -794,8 +1305,10 @@ export class FortyFiveController {
     this.renderTrickSlots(winnerSeat);
     sound.playWinTrick(winnerSeat === this.state.mySeat);
 
-    const wName = this.state.roster[winnerSeat]?.name || 'Opponent';
-    this.ui.setStatus(winnerSeat === this.state.mySeat ? 'You won the trick!' : `${wName} won the trick`);
+    const wName = this.state.roster[winnerSeat]?.name || 'Player';
+    this.ui.setStatus(
+      winnerSeat === this.state.mySeat ? 'You won the trick (+5 pts)!' : `${wName} won the trick (+5 pts)`
+    );
 
     await wait(780);
     if (this.destroyed) return;
@@ -811,8 +1324,8 @@ export class FortyFiveController {
 
     this.state.trick = [];
     this.renderTrickSlots();
-
     sound.playSweep();
+
     await Promise.all(
       trickCopy.map((play) => {
         const fRect = slotRects.get(play.playerIndex);
@@ -823,10 +1336,10 @@ export class FortyFiveController {
           toRect,
           startFaceUp: true,
           endFaceUp: false,
-          duration: 380,
+          duration: 360,
           arcLift: 14,
-          cardWidth: fRect.width * 0.8,
-          cardHeight: fRect.height * 0.8,
+          cardWidth: fRect.width * 0.78,
+          cardHeight: fRect.height * 0.78,
         });
       })
     );
@@ -836,46 +1349,100 @@ export class FortyFiveController {
     this.updateHudAndPlates();
   }
 
-  showHandSummary(handResult, matchWinner) {
-    this.state.phase = matchWinner !== null ? 'match-end' : 'hand-end';
+  showHandSummary(summary, highTrumpAward, matchWinnerTeam) {
+    this.state.phase = matchWinnerTeam !== null ? 'match-end' : 'hand-end';
     this.state.busy = false;
     this.updateHudAndPlates();
 
-    const me = this.state.mySeat;
-    const winnerName = this.state.roster[handResult.winnerIndex]?.name || 'Winner';
-    if (matchWinner !== null) sound.playVictory();
+    const count = this.playerCount();
+    const myTeam = this.myTeam();
+    const bidderName = this.state.roster[summary.bidderSeat]?.name || 'Bidder';
 
-    const rows = [0, 1].map((s) => ({
-      name: this.state.roster[s]?.name || `Seat ${s + 1}`,
-      isSelf: s === me,
-      badge: `${this.state.tricksWon[s]} tricks`,
-      deltaText: s === handResult.winnerIndex ? `+${handResult.points}` : '',
-      deltaTone: 'pos',
-      totalText: `${this.state.scores[s]} / ${TARGET_SCORE}`,
-    }));
+    if (matchWinnerTeam !== null && matchWinnerTeam === myTeam) {
+      sound.playVictory();
+    } else if (summary.bidderMade && summary.bidderTeam === myTeam) {
+      sound.playVictory();
+    }
+
+    const highTrumpHtml = highTrumpAward
+      ? `
+        <div class="summary-bury-box">
+          <span class="summary-bury-label">High Trump Bonus (+5 pts):</span>
+          <div class="summary-bury-chips">
+            <span class="bury-chip${SUIT_META[highTrumpAward.card.suit].color === 'red' ? ' is-red' : ''}">${cardLabel(highTrumpAward.card)}</span>
+            <span class="pot-line">${this.state.roster[highTrumpAward.seatIndex]?.name || 'Player'}</span>
+          </div>
+        </div>
+      `
+      : '';
+
+    let rows;
+    if (count === 4) {
+      rows = [0, 1].map((t) => {
+        const n1 = this.state.roster[t]?.name || `Seat ${t + 1}`;
+        const n2 = this.state.roster[t + 2]?.name || `Seat ${t + 3}`;
+        const delta = summary.teamDeltas[t];
+        const isBidTeam = t === summary.bidderTeam;
+        return {
+          name: `${n1} & ${n2}`,
+          isSelf: t === myTeam,
+          badge: `${summary.teamTricks[t]}T${isBidTeam ? ` • Bid ${summary.bidAmount}` : ''}`,
+          deltaText: delta > 0 ? `+${delta}` : String(delta),
+          deltaTone: delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'neutral',
+          totalText: `${this.state.scores[t]} / ${TARGET_SCORE}`,
+        };
+      });
+    } else {
+      rows = this.state.roster.map((r, s) => {
+        const delta = summary.teamDeltas[s];
+        const isBidder = s === summary.bidderSeat;
+        return {
+          name: r.name,
+          isSelf: s === this.state.mySeat,
+          badge: `${this.state.tricksWon[s]}T${isBidder ? ` • Bid ${summary.bidAmount}` : ''}`,
+          deltaText: delta > 0 ? `+${delta}` : String(delta),
+          deltaTone: delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'neutral',
+          totalText: `${this.state.scores[s]} / ${TARGET_SCORE}`,
+        };
+      });
+    }
+
+    const winnerTeamLabel =
+      matchWinnerTeam !== null
+        ? count === 4
+          ? matchWinnerTeam === myTeam
+            ? 'Victory! Your Team Reached 120!'
+            : 'Opponents Reached 120!'
+          : matchWinnerTeam === myTeam
+          ? 'Victory! You Reached 120!'
+          : `${this.state.roster[matchWinnerTeam]?.name} Reached 120!`
+        : summary.bidderMade
+        ? `${count === 4 && summary.bidderTeam === myTeam ? 'Your Team' : bidderName} Made the ${summary.bidAmount} Bid!`
+        : `${count === 4 && summary.bidderTeam === myTeam ? 'Your Team Was' : `${bidderName} Was`} Set! (-${summary.bidAmount})`;
+
+    const desc = summary.bidderMade
+      ? `Scored ${summary.bidderRawPoints} points on a ${summary.bidAmount} bid.`
+      : `Only took ${summary.bidderRawPoints} of ${summary.bidAmount} needed — loses ${summary.bidAmount} points.`;
 
     this.ui.showSummary({
-      kicker: matchWinner !== null ? 'GAME TO 45 COMPLETE' : `HAND #${this.state.handNumber} COMPLETE`,
-      title:
-        matchWinner !== null
-          ? matchWinner === me
-            ? 'Victory! You Reached 45'
-            : `${this.state.roster[matchWinner]?.name} Wins!`
-          : handResult.winnerIndex === me
-          ? 'You Won the Hand'
-          : `${winnerName} Won the Hand`,
-      desc: `${handResult.winTricks} tricks taken • +${handResult.points} points`,
+      kicker:
+        matchWinnerTeam !== null
+          ? 'GAME TO 120 COMPLETE'
+          : `HAND #${this.state.handNumber} COMPLETE`,
+      title: winnerTeamLabel,
+      desc,
+      extraHtml: highTrumpHtml,
       rows,
       canAdvance: this.isAuthoritative(),
-      nextLabel: matchWinner !== null ? 'Play Rematch' : 'Deal Next Hand',
-      showBackLobby: matchWinner !== null,
+      nextLabel: matchWinnerTeam !== null ? 'Play Rematch' : 'Deal Next Hand',
+      showBackLobby: matchWinnerTeam !== null,
       waitText:
-        matchWinner !== null
+        matchWinnerTeam !== null
           ? 'Waiting for host to start a rematch…'
           : 'Waiting for host to deal the next hand…',
       onNext: async () => {
         if (this.state.phase === 'match-end') {
-          this.state.scores = [0, 0];
+          this.state.scores = Array(this.state.scores.length).fill(0);
           this.state.handNumber = 0;
           this.state.dealerIndex = 0;
         }
@@ -884,23 +1451,18 @@ export class FortyFiveController {
     });
   }
 
-  scheduleAiPlay() {
-    setTimeout(async () => {
-      if (this.destroyed || this.state.phase !== 'playing') return;
-      const seat = this.state.currentTurn;
-      if (!this.isSeatBot(seat)) return;
-      const leadCard = this.state.trick.length === 1 ? this.state.trick[0].card : null;
-      const card = chooseAiCard(this.state.hands[seat], leadCard, this.state.trumpSuit);
-      if (card) {
-        await this.executeCardPlayAuthoritative(seat, card.id);
-      }
-    }, 640);
-  }
+  // ==========================================================================
+  // Multiplayer Message Handlers (2, 3, or 4 Players)
+  // ==========================================================================
 
   async handleHostMessage(fromSeat, msg) {
     if (this.destroyed || !msg?.type) return;
-    if (msg.type === 'ff-rob') {
-      await this.resolveRobAuthoritative(fromSeat, msg.decision);
+    if (msg.type === 'ff-bid') {
+      await this.resolveBidAuthoritative(fromSeat, Number(msg.amount));
+    } else if (msg.type === 'ff-trump') {
+      await this.resolveTrumpChoiceAuthoritative(fromSeat, msg.suit);
+    } else if (msg.type === 'ff-discard') {
+      await this.recordDiscardAuthoritative(fromSeat, msg.cardIds);
     } else if (msg.type === 'ff-play') {
       await this.executeCardPlayAuthoritative(fromSeat, msg.cardId);
     } else if (msg.type === '__reconnected') {
@@ -912,12 +1474,14 @@ export class FortyFiveController {
           scores: this.state.scores,
           phase: this.state.phase,
           yourHand: this.state.hands[fromSeat],
-          oppCount: this.state.hands[fromSeat === 0 ? 1 : 0].length,
-          turnedCard: this.state.turnedCard,
-          turnedFaceDown: this.state.turnedFaceDown,
-          trumpSuit: this.state.trumpSuit,
-          robInfo: this.state.robInfo,
+          handCounts: this.state.hands.map((h) => h.length),
+          kittyCount: this.state.kittyCount,
           currentTurn: this.state.currentTurn,
+          highBid: this.state.highBid,
+          highBidder: this.state.highBidder,
+          passedSeats: this.state.passedSeats,
+          trumpSuit: this.state.trumpSuit,
+          discardDone: this.state.discardDone,
           trick: this.state.trick,
           tricksWon: this.state.tricksWon,
         },
@@ -927,19 +1491,42 @@ export class FortyFiveController {
 
   async handleGuestMessage(msg) {
     if (this.destroyed || !msg?.type) return;
+    const count = this.playerCount();
+
     if (msg.type === 'ff-deal') {
       this.state.handNumber = msg.handNumber;
       this.state.dealerIndex = msg.dealerIndex;
       this.state.scores = msg.scores;
-      const placeholderOpp = Array.from({ length: msg.oppCount }, () => null);
-      await this.runDealSequence({
-        hands: [placeholderOpp, msg.yourHand],
-        turnedCard: msg.turnedCard,
-        robInfo: msg.robInfo,
+      const hands = Array.from({ length: count }, (_, s) =>
+        s === this.state.mySeat ? msg.yourHand : Array.from({ length: HAND_SIZE }, () => null)
+      );
+      await this.runDealSequence({ hands });
+    } else if (msg.type === 'ff-bid-event') {
+      this.state.highBid = msg.highBid;
+      this.state.highBidder = msg.highBidder;
+      this.state.passedSeats = msg.passedSeats;
+      await this.animateBidEvent({
+        seat: msg.seat,
+        amount: msg.amount,
+        auctionWon: msg.auctionWon,
+        nextSeat: msg.nextSeat,
       });
-    } else if (msg.type === 'ff-rob-result') {
-      if (msg.yourHand) this.state.hands[this.state.mySeat] = msg.yourHand;
-      await this.animateRobOutcome(msg.playerIndex, msg.action);
+    } else if (msg.type === 'ff-trump-chosen') {
+      this.state.trumpSuit = msg.suit;
+      this.state.hands[this.state.mySeat] = msg.yourHand;
+      if (msg.bidderSeat !== this.state.mySeat) {
+        for (let i = 0; i < msg.kittyCount; i++) this.state.hands[msg.bidderSeat].push(null);
+      }
+      await this.animateKittyToBidder(msg.bidderSeat, msg.suit, msg.kittyCount);
+      this.enterDiscardPhase();
+    } else if (msg.type === 'ff-redrawn') {
+      this.state.hands[this.state.mySeat] = msg.yourHand;
+      for (let s = 0; s < count; s++) {
+        if (s !== this.state.mySeat) {
+          this.state.hands[s] = Array.from({ length: HAND_SIZE }, () => null);
+        }
+      }
+      await this.animateRedraw(msg.discardCounts, msg.drawCounts);
       this.beginPlayingPhase();
     } else if (msg.type === 'ff-played') {
       if (msg.playerIndex === this.state.mySeat) {
@@ -949,33 +1536,21 @@ export class FortyFiveController {
         this.state.hands[msg.playerIndex].pop();
       }
       await this.animateCardPlayed(msg.playerIndex, msg.card);
-      if (this.state.trick.length === 1) {
-        this.state.currentTurn = msg.playerIndex === 0 ? 1 : 0;
-        this.updateHudAndPlates();
-        this.renderHands();
-        this.ui.setStatus(
-          this.state.currentTurn === this.state.mySeat
-            ? `Your turn to follow ${cardLabel(msg.card)}`
-            : `Waiting for ${this.state.roster[this.state.currentTurn]?.name}…`
-        );
+      if (this.state.trick.length < count) {
+        this.state.currentTurn = (msg.playerIndex + 1) % count;
+        this.promptCurrentPlayTurn();
       }
     } else if (msg.type === 'ff-trick-resolved') {
       this.state.tricksWon = msg.tricksWon;
       this.state.scores = msg.scores;
       await this.animateTrickSweep(msg.winnerSeat);
-      if (msg.handResult) {
-        this.showHandSummary(msg.handResult, msg.matchWinner);
+      if (msg.handSummary) {
+        this.showHandSummary(msg.handSummary, msg.highTrumpAward, msg.matchWinnerTeam);
       } else {
         this.state.phase = 'playing';
         this.state.currentTurn = msg.winnerSeat;
         this.state.busy = false;
-        this.updateHudAndPlates();
-        this.renderHands();
-        this.ui.setStatus(
-          msg.winnerSeat === this.state.mySeat
-            ? 'You lead the next trick!'
-            : `${this.state.roster[msg.winnerSeat]?.name} leads next…`
-        );
+        this.promptCurrentPlayTurn();
       }
     } else if (msg.type === 'ff-sync') {
       const s = msg.state;
@@ -983,22 +1558,29 @@ export class FortyFiveController {
       this.state.dealerIndex = s.dealerIndex;
       this.state.scores = s.scores;
       this.state.phase = s.phase;
-      this.state.hands = [Array.from({ length: s.oppCount }, () => null), s.yourHand];
-      this.state.turnedCard = s.turnedCard;
-      this.state.turnedFaceDown = s.turnedFaceDown;
-      this.state.trumpSuit = s.trumpSuit;
-      this.state.robInfo = s.robInfo;
+      this.state.hands = s.handCounts.map((len, seat) =>
+        seat === this.state.mySeat ? s.yourHand : Array.from({ length: len }, () => null)
+      );
+      this.state.kittyCount = s.kittyCount;
       this.state.currentTurn = s.currentTurn;
+      this.state.highBid = s.highBid;
+      this.state.highBidder = s.highBidder;
+      this.state.passedSeats = s.passedSeats;
+      this.state.trumpSuit = s.trumpSuit;
+      this.state.discardDone = s.discardDone;
       this.state.trick = s.trick;
       this.state.tricksWon = s.tricksWon;
       this.state.busy = false;
-      this.renderTurnedTrumpSlot();
-      this.renderTrumpInfo();
+
+      this.renderKittyAndTrumpPedestal();
       this.renderTrickSlots();
       this.renderTrickPiles();
-      this.renderHands();
       this.updateHudAndPlates();
-      this.updateRobBar();
+      this.renderHands();
+      if (s.phase === 'bidding') this.enterBiddingTurn();
+      else if (s.phase === 'choose-trump') this.enterChooseTrumpPhase();
+      else if (s.phase === 'discarding') this.renderDiscardBar();
+      else if (s.phase === 'playing') this.promptCurrentPlayTurn();
     }
   }
 }

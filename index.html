@@ -14,8 +14,8 @@
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="css/styles.css?v=4" />
-  <link rel="stylesheet" href="css/parlor.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
+  <link rel="stylesheet" href="css/parlor.css?v=5" />
 </head>
 <body>
   <!-- ====================================================================== -->
@@ -314,6 +314,18 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- CHOOSE TRUMP SUIT POPUP (Positioned Above Hand So You Can See Cards!)  -->
+  <!-- ====================================================================== -->
+  <div class="suit-picker-overlay hidden" id="suit-picker-modal" role="dialog" aria-label="Choose Trump Suit">
+    <div class="modal-card suit-picker-card">
+      <div class="summary-kicker">BID WINNER</div>
+      <h2 class="suit-picker-title">Choose Trump Suit</h2>
+      <p class="suit-picker-subtitle" id="suit-picker-subtitle">Pick the trump suit, then collect the 3-card kitty.</p>
+      <div class="suit-picker-grid" id="suit-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- ASSISTED PLAY COACH POPUP (Docked Top/Right — Never Covers Your Hand!) -->
   <!-- ====================================================================== -->
   <aside class="assist-panel hidden" id="assist-panel" aria-live="polite" aria-label="Assisted Play Coach">
@@ -344,6 +356,6 @@
 
   <!-- PeerJS for Zero-Backend WebRTC Multiplayer (2–8 Players) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script type="module" src="js/main.js?v=4"></script>
+  <script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

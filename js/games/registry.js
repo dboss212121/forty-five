@@ -9,36 +9,51 @@ export const GAMES = {
     shortTitle: 'FORTY-FIVE',
     suitIcon: '♠',
     backLabel: '45',
-    playersLabel: '2 Players',
+    playersLabel: '2–4 Players',
     minPlayers: 2,
-    maxPlayers: 2,
+    maxPlayers: 4,
     arenaMode: 'trick',
-    tagline: 'Classic Irish trick-taking • Low in black, high in red • First to 45',
+    tagline: 'Auction 45s (120s) • Bid 15–30, 3-card kitty, discard & redraw • First to 120',
     accent: 'gold',
     defaultConfig: {
-      scoringMode: 'standard', // 'standard' | 'alternative'
+      playerCount: 4, // 2 | 3 | 4 (4P = 2v2 Teams)
     },
-    getTargetSeats: () => 2,
+    getTargetSeats: (cfg) => Number(cfg?.playerCount || 4),
     options: [
       {
-        key: 'scoringMode',
-        label: 'Scoring System',
+        key: 'playerCount',
+        label: 'Players',
         choices: [
-          { value: 'standard', title: 'Standard', sub: '3–4 = 5 • 5 = 10' },
-          { value: 'alternative', title: 'Alternative', sub: '3 = 5 • 4 = 15 • 5 = 25' },
+          { value: 2, title: '2 Players', sub: '1 vs 1' },
+          { value: 3, title: '3 Players', sub: 'Cut-Throat' },
+          { value: 4, title: '4 Players', sub: '2 vs 2 Teams' },
         ],
       },
     ],
     rulesHtml: `
       <section class="rules-section">
-        <h3>The Golden Rule</h3>
+        <h3>Bidding, Kitty & Discard (First to 120)</h3>
         <p>
-          <strong>"Low in black, high in red."</strong> Spot cards rank differently depending on suit color,
-          and the <strong>Ace of Hearts (A♥)</strong> is <em>always</em> the 3rd-best trump — even when another suit is trump!
+          Each player is dealt <strong>5 cards</strong> with a <strong>3-card face-down Kitty</strong> in the center.
+          Starting left of the dealer, bid <strong>15, 20, 25, or 30</strong> (in steps of 5) or Pass. If everyone passes, the dealer must bid <strong>15</strong>.
+        </p>
+        <p style="margin-top:6px;">
+          The bid winner chooses the <strong>trump suit</strong> and takes the 3-card Kitty (8 cards). Every player may then discard down to at least <strong>1 card</strong> (non-bidders discard 0–4; bidder discards 3–7) and is dealt back up to 5 cards!
         </p>
       </section>
       <section class="rules-section">
-        <h3>Trump Hierarchy (Highest → Lowest)</h3>
+        <h3>Scoring & 4-Player Teams</h3>
+        <ul class="rank-list">
+          <li><strong>5 pts per trick</strong> (25 pts across 5 tricks) + <strong>5 pts for High Trump</strong> (30 pts max per hand).</li>
+          <li>If the bidder (or bidder's team in 4P) hits their bid, they keep their points; if they miss, they <strong>lose the amount they bid</strong>.</li>
+          <li>In <strong>4-Player mode</strong>, partners sit across from each other and share their bid & score. First to <strong>120</strong> wins!</li>
+        </ul>
+      </section>
+      <section class="rules-section">
+        <h3>Trump Hierarchy ("Low in Black, High in Red")</h3>
+        <p>
+          The <strong>Ace of Hearts (A♥)</strong> is <em>always</em> the 3rd-best trump — even when another suit is trump!
+        </p>
         <ul class="rank-list">
           <li><strong>Spades / Clubs:</strong> 5, J, A♥, A, K, Q, 2, 3, 4, 6, 7, 8, 9, 10</li>
           <li><strong>Diamonds:</strong> 5, J, A♥, A♦, K, Q, 10, 9, 8, 7, 6, 4, 3, 2</li>
@@ -46,25 +61,14 @@ export const GAMES = {
         </ul>
       </section>
       <section class="rules-section">
-        <h3>Plain Suits (Non-Trump)</h3>
+        <h3>Plain Suits & Reneging</h3>
         <ul class="rank-list">
           <li><strong>Black (♠ ♣):</strong> K, Q, J, A, 2, 3, 4, 5, 6, 7, 8, 9, 10</li>
           <li><strong>Red (♦ ♥):</strong> K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2, (A♦)</li>
         </ul>
-      </section>
-      <section class="rules-section">
-        <h3>Robbing the Trump & Reneging</h3>
-        <p>
-          If you hold the <strong>Ace of the trump suit</strong> (or if an Ace is turned up for the dealer), you may trade any card for the turned trump.
+        <p style="margin-top:6px;">
           When a lower trump is led, you are <strong>never forced</strong> to play the <strong>5 of trump, Jack of trump, or A♥</strong>.
         </p>
-      </section>
-      <section class="rules-section">
-        <h3>Scoring (First to 45)</h3>
-        <ul class="rank-list">
-          <li><strong>Standard:</strong> 3 or 4 tricks = 5 pts • All 5 tricks = 10 pts</li>
-          <li><strong>Alternative:</strong> 3 tricks = 5 pts • 4 tricks = 15 pts • 5 tricks = 25 pts</li>
-        </ul>
       </section>
     `,
   },

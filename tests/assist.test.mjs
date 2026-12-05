@@ -6,26 +6,42 @@ import { analyzeBoardThreats, estimateEquity, getHoldemAdvice } from '../js/game
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit });
 
-test('Forty-Five advisor recommends robbing high trump and explains reneging', () => {
-  const robAdvice = getFortyFiveAdvice({
-    phase: 'robbing',
-    hand: [c('A', 'S'), c('10', 'C'), c('7', 'H'), c('8', 'D'), c('9', 'C')],
-    trumpSuit: 'S',
-    turnedCard: c('5', 'S'),
-    robInfo: { playerIndex: 0, reason: 'holds-ace' },
+test('Forty-Five advisor recommends bidding, trump suit, discards, and reneging', () => {
+  const bidAdvice = getFortyFiveAdvice({
+    phase: 'bidding',
+    hand: [c('5', 'S'), c('J', 'S'), c('A', 'H'), c('K', 'C'), c('9', 'D')],
+    highBid: 0,
+    isForcedDealer: false,
     isMyTurn: true,
   });
-  assert.equal(robAdvice.recommendedAction, 'rob');
-  assert.equal(robAdvice.recommendedCardIds[0], '10C');
+  assert.equal(bidAdvice.recommendedAction, 'bid-15');
 
-  const renegeAdvice = getFortyFiveAdvice({
+  const suitAdvice = getFortyFiveAdvice({
+    phase: 'choose-trump',
+    hand: [c('5', 'S'), c('J', 'S'), c('A', 'H'), c('K', 'C'), c('9', 'D')],
+    isMyTurn: true,
+  });
+  assert.equal(suitAdvice.recommendedAction, 'suit-S');
+
+  const discardAdvice = getFortyFiveAdvice({
+    phase: 'discarding',
+    hand: [c('5', 'S'), c('J', 'S'), c('A', 'H'), c('K', 'C'), c('9', 'D'), c('7', 'C'), c('8', 'D'), c('10', 'C')],
+    trumpSuit: 'S',
+    isBidder: true,
+    isMyTurn: true,
+  });
+  assert.ok(discardAdvice.recommendedCardIds.length >= 3);
+
+  const playAdvice = getFortyFiveAdvice({
     phase: 'playing',
     hand: [c('5', 'S'), c('10', 'C')],
-    leadCard: c('2', 'S'),
+    trick: [{ playerIndex: 1, card: c('2', 'S') }],
     trumpSuit: 'S',
+    mySeat: 0,
+    playerCount: 2,
     isMyTurn: true,
   });
-  assert.ok(renegeAdvice.recommendedCardIds.length === 1);
+  assert.ok(playAdvice.recommendedCardIds.length === 1);
 });
 
 test('Sheepshead advisor recommends picking strong hand, burying high points, and schmearing', () => {

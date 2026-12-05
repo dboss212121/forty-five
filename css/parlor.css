@@ -893,9 +893,133 @@
   margin-left: calc(var(--card-w) * -0.44);
 }
 
-.call-partner-bar .call-actions {
+.call-partner-bar .call-actions,
+.bid-bar .bid-actions {
   flex-wrap: wrap;
   justify-content: center;
+}
+
+/* Center Pedestal Trump Suit Emblem (after Kitty is picked up in Auction 45s) */
+.trump-suit-emblem {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  background: linear-gradient(155deg, rgba(24, 19, 15, 0.92), rgba(10, 8, 7, 0.96));
+  border: 1.5px solid rgba(217, 181, 108, 0.55);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 232, 184, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ivory);
+}
+
+.trump-suit-emblem.is-red {
+  color: #f25e6b;
+}
+
+.emblem-suit {
+  font-size: clamp(1.4rem, 2.8vw, 2.2rem);
+  line-height: 1;
+}
+
+.emblem-name {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(0.46rem, 0.7vw, 0.62rem);
+  letter-spacing: 0.12em;
+  color: var(--gold-bright);
+}
+
+/* Choose Trump Suit Popup (Positioned in Upper-Center So Your Hand Stays 100% Visible!) */
+.suit-picker-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 52;
+  display: flex;
+  justify-content: center;
+  padding: calc(74px + env(safe-area-inset-top, 0px)) 16px 0;
+  pointer-events: none;
+}
+
+.suit-picker-card {
+  pointer-events: auto;
+  width: min(370px, 100%);
+  padding: 16px 18px 16px;
+  text-align: center;
+  border-radius: 16px;
+  animation: popSuitIn 0.2s ease-out;
+}
+
+@keyframes popSuitIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.suit-picker-title {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.25rem;
+  color: var(--gold-bright);
+  letter-spacing: 0.08em;
+}
+
+.suit-picker-subtitle {
+  margin: 4px 0 12px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.suit-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.suit-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(217, 181, 108, 0.38);
+  background: linear-gradient(160deg, rgba(252, 250, 244, 0.96), rgba(238, 231, 214, 0.95));
+  color: var(--ink-black);
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.suit-pick-btn.is-red {
+  color: var(--ink-red);
+}
+
+.suit-pick-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold-bright);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.42);
+}
+
+.suit-pick-sym {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.suit-pick-name {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #2b241d;
 }
 
 /* ==========================================================================
