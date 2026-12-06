@@ -2,6 +2,7 @@ import {
   SUITS,
   SUIT_META,
   TARGET_SCORE,
+  GREEN_THRESHOLD,
   HAND_SIZE,
   KITTY_SIZE,
   MIN_BID,
@@ -48,6 +49,10 @@ export class FortyFiveController {
       mode: 'solo', // 'solo' | 'host' | 'guest'
       mySeat: 0,
       roster: [], // [{ seatIndex, name, isBot }]
+      config: {
+        inTheGreen: true,
+        allowReneging: true,
+      },
       scores: [], // per-team scores (length 2 for 2P/4P Teams, length 3 for 3P)
       dealerIndex: 0,
       handNumber: 0,
@@ -99,6 +104,17 @@ export class FortyFiveController {
     return getTeamIndex(this.state.mySeat, this.playerCount());
   }
 
+  isTeamInGreen(teamIndex) {
+    return (
+      Boolean(this.state.config.inTheGreen) &&
+      (this.state.scores[teamIndex] || 0) >= GREEN_THRESHOLD
+    );
+  }
+
+  isSeatInGreen(seatIndex) {
+    return this.isTeamInGreen(getTeamIndex(seatIndex, this.playerCount()));
+  }
+
   destroy() {
     this.destroyed = true;
     this.hideSuitPicker();
@@ -106,13 +122,17 @@ export class FortyFiveController {
     this.ui.hideSummary();
   }
 
-  async startMatch({ mode, mySeat, roster, roomCode = null }) {
+  async startMatch({ mode, mySeat, roster, config = {}, roomCode = null }) {
     const count = roster.length;
     const teamCount = count === 4 ? 2 : count;
 
     this.state.mode = mode;
     this.state.mySeat = mySeat;
     this.state.roster = roster;
+    this.state.config = {
+      inTheGreen: config.inTheGreen !== false,
+      allowReneging: config.allowReneging !== false,
+    };
     this.state.scores = Array(teamCount).fill(0);
     this.state.dealerIndex = 0;
     this.state.handNumber = 0;
@@ -165,6 +185,8 @@ export class FortyFiveController {
       const oppTeam = myTeam === 0 ? 1 : 0;
       const myLabel = count === 4 ? 'Your Team' : this.state.roster[me]?.name || 'You';
       const oppLabel = count === 4 ? 'Opponents' : this.state.roster[me === 0 ? 1 : 0]?.name || 'Opponent';
+      const myInGreen = this.isTeamInGreen(myTeam);
+      const oppInGreen = this.isTeamInGreen(oppTeam);
 
       let myTeamTricks = 0;
       let oppTeamTricks = 0;
@@ -174,7 +196,8 @@ export class FortyFiveController {
       }
 
       this.ui.setScoreboardHtml(`
-        <div class="score-side score-self">
+        <div class="score-side score-self${myInGreen ? ' is-in-the-green' : ''}">
+          ${myInGreen ? '<span class="green-hud-pill" title="90+ points — In the Green!">GREEN</span>' : ''}
           <span class="score-name">${myLabel}</span>
           <span class="score-value">${this.state.scores[myTeam]}</span>
         </div>
@@ -182,15 +205,18 @@ export class FortyFiveController {
           <span class="score-target">${bidText}</span>
           <span class="score-tricks">Tricks ${myTeamTricks} – ${oppTeamTricks}</span>
         </div>
-        <div class="score-side score-opp">
+        <div class="score-side score-opp${oppInGreen ? ' is-in-the-green' : ''}">
           <span class="score-value">${this.state.scores[oppTeam]}</span>
           <span class="score-name">${oppLabel}</span>
+          ${oppInGreen ? '<span class="green-hud-pill" title="90+ points — In the Green!">GREEN</span>' : ''}
         </div>
       `);
     } else {
       // 3-Player scoreboard
+      const myInGreen = this.isTeamInGreen(me);
       this.ui.setScoreboardHtml(`
-        <div class="score-side score-self">
+        <div class="score-side score-self${myInGreen ? ' is-in-the-green' : ''}">
+          ${myInGreen ? '<span class="green-hud-pill" title="90+ points — In the Green!">GREEN</span>' : ''}
           <span class="score-name">Score</span>
           <span class="score-value">${this.state.scores[me]}</span>
         </div>
@@ -213,11 +239,15 @@ export class FortyFiveController {
           this.state.currentTurn === s) ||
           (this.state.phase === 'discarding' && !this.state.discardDone[s]));
 
+      const seatGreen = this.isSeatInGreen(s);
       let roleText = '';
       let roleTone = 'gold';
       if (this.state.highBidder === s && this.state.highBid > 0) {
         roleText = `BID ${this.state.highBid}`;
         roleTone = 'gold';
+      } else if (seatGreen) {
+        roleText = 'IN GREEN';
+        roleTone = 'emerald';
       } else if (partnerSeat === s) {
         roleText = 'PARTNER';
         roleTone = 'emerald';
@@ -236,11 +266,14 @@ export class FortyFiveController {
         isActiveTurn: isTurn,
         roleText,
         roleTone,
+        inGreen: seatGreen,
       });
     }
 
-    // Subtle helper for 4P teams
-    if (count === 4 && partnerSeat !== null && this.state.phase === 'playing') {
+    // Subtle helper for 4P teams / In the Green
+    if (this.isSeatInGreen(me) && this.state.phase === 'playing') {
+      this.ui.setSelfHelper('In the Green (90+ pts) — Close out 120 to win!');
+    } else if (count === 4 && partnerSeat !== null && this.state.phase === 'playing') {
       const pName = this.state.roster[partnerSeat]?.name || 'Partner';
       this.ui.setSelfHelper(`Team Play with ${pName} • 5 pts/trick + 5 High Trump`);
     } else if (this.state.phase === 'bidding') {
@@ -313,14 +346,20 @@ export class FortyFiveController {
       this.state.phase === 'discarding' && !this.state.discardDone[me] && !this.state.busy;
 
     const legalIds = new Set(
-      isMyPlay ? getLegalPlays(myCards, leadCard, this.state.trumpSuit).map((c) => c.id) : []
+      isMyPlay
+        ? getLegalPlays(myCards, leadCard, this.state.trumpSuit, {
+            allowReneging: this.state.config.allowReneging,
+          }).map((c) => c.id)
+        : []
     );
 
     const selfHand = this.ui.dom.selfHand;
     selfHand.innerHTML = '';
     selfHand.dataset.cardCount = String(myCards.length);
+    selfHand.dataset.selecting = isMyDiscard ? 'true' : 'false';
+    selfHand.classList.toggle('is-in-the-green', this.isSeatInGreen(me));
 
-    const fanSpread = myCards.length >= 7 ? 3.2 : 4.8;
+    const fanSpread = myCards.length >= 7 ? 3.0 : 4.6;
 
     myCards.forEach((card, idx) => {
       const cardIsTrump = this.state.trumpSuit ? isTrump(card, this.state.trumpSuit) : false;
@@ -331,8 +370,9 @@ export class FortyFiveController {
       });
       const mid = (myCards.length - 1) / 2;
       const offset = idx - mid;
+      el.style.setProperty('--card-idx', String(idx));
       el.style.setProperty('--fan-rot', `${offset * fanSpread}deg`);
-      el.style.setProperty('--fan-y', `${Math.abs(offset) * 4}px`);
+      el.style.setProperty('--fan-y', `${Math.abs(offset) * 3.8}px`);
 
       if (isMyPlay) {
         if (legalIds.has(card.id)) {
@@ -345,6 +385,10 @@ export class FortyFiveController {
         el.classList.add('is-playable');
         if (this.state.selectedDiscardIds.includes(card.id)) {
           el.classList.add('is-selected-rob');
+          const chk = document.createElement('span');
+          chk.className = 'select-check-tag';
+          chk.textContent = '✓';
+          el.appendChild(chk);
         }
         el.addEventListener('click', () => this.toggleDiscardCard(card.id));
       }
@@ -359,7 +403,7 @@ export class FortyFiveController {
     for (let s = 0; s < this.playerCount(); s++) {
       const slot = this.ui.getTrickSlotEl(s);
       slot.innerHTML = '';
-      slot.classList.remove('is-winner');
+      slot.classList.remove('is-winner', 'is-in-the-green');
     }
 
     for (const play of this.state.trick) {
@@ -369,6 +413,9 @@ export class FortyFiveController {
         isTrump: isTrump(play.card, this.state.trumpSuit),
       });
       slot.appendChild(cardEl);
+      if (this.isSeatInGreen(play.playerIndex)) {
+        slot.classList.add('is-in-the-green');
+      }
       if (winnerSeat !== null && play.playerIndex === winnerSeat) {
         slot.classList.add('is-winner');
       }
@@ -411,6 +458,7 @@ export class FortyFiveController {
       mySeat: me,
       playerCount: this.playerCount(),
       isBidder: this.state.highBidder === me,
+      allowReneging: this.state.config.allowReneging,
       isMyTurn,
     });
 
@@ -1110,7 +1158,10 @@ export class FortyFiveController {
   beginPlayingPhase() {
     if (this.destroyed) return;
     this.state.phase = 'playing';
-    this.state.currentTurn = (this.state.dealerIndex + 1) % this.playerCount();
+    this.state.currentTurn =
+      this.state.highBidder !== null
+        ? this.state.highBidder
+        : (this.state.dealerIndex + 1) % this.playerCount();
     this.state.busy = false;
     this.ui.clearActionBar();
     this.updateHudAndPlates();
@@ -1140,6 +1191,7 @@ export class FortyFiveController {
           const card = chooseAiCard(this.state.hands[seat], this.state.trick, this.state.trumpSuit, {
             seatIndex: seat,
             playerCount: this.playerCount(),
+            allowReneging: this.state.config.allowReneging,
           });
           if (card) {
             await this.executeCardPlayAuthoritative(seat, card.id);
@@ -1171,7 +1223,9 @@ export class FortyFiveController {
 
     const card = hand[idx];
     const leadCard = this.state.trick.length > 0 ? this.state.trick[0].card : null;
-    const legal = getLegalPlays(hand, leadCard, this.state.trumpSuit);
+    const legal = getLegalPlays(hand, leadCard, this.state.trumpSuit, {
+      allowReneging: this.state.config.allowReneging,
+    });
     if (!legal.some((c) => c.id === card.id)) return;
 
     hand.splice(idx, 1);

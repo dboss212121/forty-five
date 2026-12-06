@@ -298,6 +298,7 @@ export class SheepsheadController {
     const selfHand = this.ui.dom.selfHand;
     selfHand.innerHTML = '';
     selfHand.dataset.cardCount = String(myCards.length);
+    selfHand.dataset.selecting = isMyBury ? 'true' : 'false';
 
     const fanSpread = myCards.length >= 9 ? 2.4 : myCards.length >= 7 ? 3.2 : 4.2;
 
@@ -311,6 +312,7 @@ export class SheepsheadController {
       });
       const mid = (myCards.length - 1) / 2;
       const offset = idx - mid;
+      el.style.setProperty('--card-idx', String(idx));
       el.style.setProperty('--fan-rot', `${offset * fanSpread}deg`);
       el.style.setProperty('--fan-y', `${Math.abs(offset) * 3.5}px`);
 
@@ -325,6 +327,10 @@ export class SheepsheadController {
         el.classList.add('is-playable');
         if (this.state.selectedBuryIds.includes(card.id)) {
           el.classList.add('is-selected-rob');
+          const chk = document.createElement('span');
+          chk.className = 'select-check-tag';
+          chk.textContent = '✓';
+          el.appendChild(chk);
         }
         el.addEventListener('click', () => this.toggleBuryCard(card.id));
       }

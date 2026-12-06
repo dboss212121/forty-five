@@ -407,6 +407,7 @@ export class TableUI {
     roleTone = 'gold',
     dimmed = false,
     betText = '',
+    inGreen = false,
   }) {
     if (seatIndex === mySeat) {
       this.dom.selfName.textContent = name;
@@ -417,6 +418,10 @@ export class TableUI {
       this.dom.selfDealerChip.classList.toggle('hidden', !isDealer);
       this.dom.selfPlate.classList.toggle('is-active-turn', isActiveTurn);
       this.dom.selfPlate.classList.toggle('is-dimmed', dimmed);
+      this.dom.selfPlate.classList.toggle('is-in-the-green', inGreen);
+      const seatSelf = this.dom.selfPlate.closest('.seat-self');
+      if (seatSelf) seatSelf.classList.toggle('is-in-the-green', inGreen);
+      this.dom.selfHand.classList.toggle('is-in-the-green', inGreen);
       this.dom.selfRoleBadge.textContent = roleText;
       this.dom.selfRoleBadge.className = `role-badge role-${roleTone}${roleText ? '' : ' hidden'}`;
       return;
@@ -431,7 +436,9 @@ export class TableUI {
     refs.scoreChip.classList.toggle('hidden', !scoreText);
     refs.dealerChip.classList.toggle('hidden', !isDealer);
     refs.plate.classList.toggle('is-active-turn', isActiveTurn);
+    refs.plate.classList.toggle('is-in-the-green', inGreen);
     refs.pod.classList.toggle('is-dimmed', dimmed);
+    refs.pod.classList.toggle('is-in-the-green', inGreen);
     refs.roleBadge.textContent = roleText;
     refs.roleBadge.className = `role-badge role-${roleTone}${roleText ? '' : ' hidden'}`;
     if (refs.betPill) {

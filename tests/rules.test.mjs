@@ -69,12 +69,15 @@ test('plain suit ranking: low in black, high in red', () => {
   assert.ok(getPlainPower(c('2', 'D')) > getPlainPower(c('A', 'D')));
 });
 
-test('reneging rule: 5, J, A♥ are exempt when lower trump is led', () => {
+test('reneging rule: 5, J, A♥ are exempt when lower trump is led (and enforced when toggled off)', () => {
   const hand = [c('5', 'S'), c('A', 'H'), c('K', 'C')];
-  const legal = getLegalPlays(hand, c('Q', 'S'), 'S');
-  assert.equal(legal.length, 3);
+  const legalWithRenege = getLegalPlays(hand, c('Q', 'S'), 'S', { allowReneging: true });
+  assert.equal(legalWithRenege.length, 3);
 
-  const forcedLegal = getLegalPlays(hand, c('J', 'S'), 'S');
+  const legalNoRenege = getLegalPlays(hand, c('Q', 'S'), 'S', { allowReneging: false });
+  assert.deepEqual(legalNoRenege.map((x) => x.id).sort(), ['5S', 'AH']);
+
+  const forcedLegal = getLegalPlays(hand, c('J', 'S'), 'S', { allowReneging: true });
   assert.deepEqual(forcedLegal.map((x) => x.id).sort(), ['5S', 'AH']);
 });
 

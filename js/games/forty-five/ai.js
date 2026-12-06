@@ -133,9 +133,14 @@ export function chooseAiDiscards(hand, trumpSuit) {
 /**
  * Chooses the best legal card for an AI seat to play (supports 2P, 3P, and 4P Teams).
  */
-export function chooseAiCard(hand, trick, trumpSuit, { seatIndex = 1, playerCount = 2 } = {}) {
+export function chooseAiCard(
+  hand,
+  trick,
+  trumpSuit,
+  { seatIndex = 1, playerCount = 2, allowReneging = true } = {}
+) {
   const leadCard = trick && trick.length > 0 ? trick[0].card : null;
-  const legal = getLegalPlays(hand, leadCard, trumpSuit);
+  const legal = getLegalPlays(hand, leadCard, trumpSuit, { allowReneging });
   if (legal.length === 1) return legal[0];
 
   // Leading a trick

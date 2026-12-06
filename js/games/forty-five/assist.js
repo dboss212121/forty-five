@@ -31,6 +31,7 @@ export function getFortyFiveAdvice({
   mySeat = 0,
   playerCount = 2,
   isBidder = false,
+  allowReneging = true,
   isMyTurn = false,
 }) {
   if (!isMyTurn || !hand || hand.length === 0) {
@@ -125,8 +126,12 @@ export function getFortyFiveAdvice({
   if (phase === 'playing' && trumpSuit) {
     const trumpMeta = SUIT_META[trumpSuit];
     const leadCard = trick.length > 0 ? trick[0].card : null;
-    const legal = getLegalPlays(hand, leadCard, trumpSuit);
-    const best = chooseAiCard(hand, trick, trumpSuit, { seatIndex: mySeat, playerCount });
+    const legal = getLegalPlays(hand, leadCard, trumpSuit, { allowReneging });
+    const best = chooseAiCard(hand, trick, trumpSuit, {
+      seatIndex: mySeat,
+      playerCount,
+      allowReneging,
+    });
     if (!best) return null;
 
     const bestLbl = cardLabel(best);

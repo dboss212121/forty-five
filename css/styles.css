@@ -428,10 +428,11 @@ body {
 }
 
 .hand-self .card-3d {
+  z-index: calc(10 + var(--card-idx, 0));
   margin-left: calc(var(--card-w) * -0.18);
   transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
   transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.2s ease,
     opacity 0.2s ease;
   cursor: default;
@@ -447,15 +448,15 @@ body {
 
 @media (hover: hover) {
   .hand-self .card-3d.is-playable:hover {
-    transform: translateY(calc(var(--fan-y, 0px) - 24px)) rotate(calc(var(--fan-rot, 0deg) * 0.35)) scale(1.06);
-    z-index: 25;
+    transform: translateY(calc(var(--fan-y, 0px) - 22px)) rotate(calc(var(--fan-rot, 0deg) * 0.35)) scale(1.04);
+    z-index: 35;
     filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.52));
   }
 }
 
 .hand-self .card-3d.is-playable:active {
-  transform: translateY(calc(var(--fan-y, 0px) - 16px)) rotate(calc(var(--fan-rot, 0deg) * 0.35)) scale(1.04);
-  z-index: 25;
+  transform: translateY(calc(var(--fan-y, 0px) - 16px)) rotate(calc(var(--fan-rot, 0deg) * 0.35)) scale(1.03);
+  z-index: 35;
 }
 
 .hand-self .card-3d.is-unplayable {
@@ -465,13 +466,13 @@ body {
 }
 
 .hand-self .card-3d.is-selected-rob {
-  transform: translateY(calc(var(--fan-y, 0px) - 28px)) rotate(0deg) scale(1.07);
-  z-index: 28;
-  filter: drop-shadow(0 0 14px rgba(240, 211, 148, 0.65));
+  transform: translateY(calc(var(--fan-y, 0px) - 20px)) rotate(var(--fan-rot, 0deg));
+  z-index: calc(10 + var(--card-idx, 0));
+  filter: drop-shadow(0 0 12px rgba(240, 211, 148, 0.65));
 }
 
 .hand-self .card-3d.is-selected-rob .card-front {
-  box-shadow: 0 0 0 2.5px var(--gold-bright), 0 16px 26px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2.5px var(--gold-bright), 0 14px 24px rgba(0, 0, 0, 0.52);
 }
 
 /* Won Trick Piles */

@@ -22,6 +22,7 @@ import {
 export { SUITS, RANKS, SUIT_META, createDeck, shuffleDeck, cardLabel };
 
 export const TARGET_SCORE = 120;
+export const GREEN_THRESHOLD = 90;
 export const HAND_SIZE = 5;
 export const KITTY_SIZE = 3;
 export const MIN_BID = 15;
@@ -107,13 +108,17 @@ export function getDiscardLimits(handLength) {
   return { minDiscard, maxDiscard };
 }
 
-export function getLegalPlays(hand, leadCard, trumpSuit) {
+export function getLegalPlays(hand, leadCard, trumpSuit, { allowReneging = true } = {}) {
   if (!leadCard) return hand.slice();
 
   if (isTrump(leadCard, trumpSuit)) {
     const leadPower = getTrumpPower(leadCard, trumpSuit);
     const trumpsInHand = hand.filter((c) => isTrump(c, trumpSuit));
     if (trumpsInHand.length === 0) return hand.slice();
+
+    if (!allowReneging) {
+      return trumpsInHand;
+    }
 
     const forcedTrumps = trumpsInHand.filter((c) => {
       const power = getTrumpPower(c, trumpSuit);

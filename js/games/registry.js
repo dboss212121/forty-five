@@ -17,6 +17,8 @@ export const GAMES = {
     accent: 'gold',
     defaultConfig: {
       playerCount: 4, // 2 | 3 | 4 (4P = 2v2 Teams)
+      inTheGreen: true, // Visual green highlight at 90+ points
+      allowReneging: true, // 5, J, A♥ exempt when lower trump is led
     },
     getTargetSeats: (cfg) => Number(cfg?.playerCount || 4),
     options: [
@@ -29,6 +31,22 @@ export const GAMES = {
           { value: 4, title: '4 Players', sub: '2 vs 2 Teams' },
         ],
       },
+      {
+        key: 'inTheGreen',
+        label: '"In the Green" at 90+ Pts',
+        choices: [
+          { value: true, title: 'On', sub: 'Highlight table & cards green' },
+          { value: false, title: 'Off', sub: 'Standard styling' },
+        ],
+      },
+      {
+        key: 'allowReneging',
+        label: 'Reneging (5, J, A♥)',
+        choices: [
+          { value: true, title: 'On', sub: 'Top 3 trumps exempt on low trump' },
+          { value: false, title: 'Off', sub: 'Must always follow trump' },
+        ],
+      },
     ],
     rulesHtml: `
       <section class="rules-section">
@@ -38,15 +56,15 @@ export const GAMES = {
           Starting left of the dealer, bid <strong>15, 20, 25, or 30</strong> (in steps of 5) or Pass. If everyone passes, the dealer must bid <strong>15</strong>.
         </p>
         <p style="margin-top:6px;">
-          The bid winner chooses the <strong>trump suit</strong> and takes the 3-card Kitty (8 cards). Every player may then discard down to at least <strong>1 card</strong> (non-bidders discard 0–4; bidder discards 3–7) and is dealt back up to 5 cards!
+          The bid winner chooses the <strong>trump suit</strong>, takes the 3-card Kitty (8 cards), and <strong>leads the first trick</strong>. Every player may discard down to at least <strong>1 card</strong> (non-bidders 0–4; bidder 3–7) and is dealt back up to 5 cards!
         </p>
       </section>
       <section class="rules-section">
-        <h3>Scoring & 4-Player Teams</h3>
+        <h3>Scoring, 4-Player Teams & "In the Green"</h3>
         <ul class="rank-list">
           <li><strong>5 pts per trick</strong> (25 pts across 5 tricks) + <strong>5 pts for High Trump</strong> (30 pts max per hand).</li>
           <li>If the bidder (or bidder's team in 4P) hits their bid, they keep their points; if they miss, they <strong>lose the amount they bid</strong>.</li>
-          <li>In <strong>4-Player mode</strong>, partners sit across from each other and share their bid & score. First to <strong>120</strong> wins!</li>
+          <li>In <strong>4-Player mode</strong>, partners sit across from each other and share their bid & score. At <strong>90+ points</strong>, you're <strong>In the Green</strong> — first to <strong>120</strong> wins!</li>
         </ul>
       </section>
       <section class="rules-section">
