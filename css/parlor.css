@@ -2260,4 +2260,14 @@
   text-align: left;
 }
 
+/* Selected Discard / Bury Card Lift (~1/8 card height above hand, works with Assist & mobile fan) */
+.hand-self .card-3d.is-selected-rob,
+.hand-self .card-3d.is-selected-rob.is-recommended {
+  transform: translateY(
+      calc(var(--fan-y, 0px) - (var(--hand-card-w, var(--card-w)) * 0.18))
+    )
+    rotate(calc(var(--fan-rot, 0deg) * var(--hand-fan-scale, 1)));
+}
+
+
 
