@@ -69,6 +69,7 @@ export class FortyFiveController {
       highBidder: null,
       passedSeats: [], // boolean per seat
       bidsPlacedCount: 0,
+      bidTurnsTaken: 0, // single-round auction: each seat gets exactly 1 turn to bid or pass
 
       // Trump & Discard state
       trumpSuit: null,
@@ -490,8 +491,7 @@ export class FortyFiveController {
     const isForcedDealer =
       this.state.phase === 'bidding' &&
       this.state.highBid === 0 &&
-      me === this.state.dealerIndex &&
-      this.countActiveBidders() === 1;
+      me === this.state.dealerIndex;
 
     const advice = getFortyFiveAdvice({
       phase: this.state.phase,
@@ -581,6 +581,7 @@ export class FortyFiveController {
     this.state.highBidder = null;
     this.state.passedSeats = Array(count).fill(false);
     this.state.bidsPlacedCount = 0;
+    this.state.bidTurnsTaken = 0;
     this.state.discardDone = Array(count).fill(false);
     this.state.pendingDiscards = Array(count).fill(null);
     this.state.selectedDiscardIds = [];
@@ -666,29 +667,14 @@ export class FortyFiveController {
   }
 
   // ==========================================================================
-  // Bidding Phase (15, 20, 25, 30 or Pass; Dealer Forced 15 if All Pass)
+  // Bidding Phase (Single-Round: 1 Turn Each, 15–30 or Pass; Dealer Forced 15)
   // ==========================================================================
-
-  countActiveBidders() {
-    return this.state.passedSeats.filter((p) => !p).length;
-  }
-
-  findNextBidder(fromSeat) {
-    const count = this.playerCount();
-    for (let step = 1; step <= count; step++) {
-      const s = (fromSeat + step) % count;
-      if (!this.state.passedSeats[s]) return s;
-    }
-    return -1;
-  }
 
   enterBiddingTurn() {
     if (this.destroyed) return;
     const seat = this.state.currentTurn;
     const isForcedDealer =
-      this.state.highBid === 0 &&
-      seat === this.state.dealerIndex &&
-      this.countActiveBidders() === 1;
+      this.state.highBid === 0 && seat === this.state.dealerIndex;
 
     this.updateHudAndPlates();
     this.renderHands();
@@ -755,9 +741,7 @@ export class FortyFiveController {
     if (this.destroyed || this.state.phase !== 'bidding' || this.state.currentTurn !== seat) return;
 
     const isForcedDealer =
-      this.state.highBid === 0 &&
-      seat === this.state.dealerIndex &&
-      this.countActiveBidders() === 1;
+      this.state.highBid === 0 && seat === this.state.dealerIndex;
 
     const { bids, canPass } = getLegalBids(this.state.highBid, { isForcedDealer });
     let validAmount = 0;
@@ -778,14 +762,14 @@ export class FortyFiveController {
       this.state.highBidder = seat;
       this.state.bidsPlacedCount += 1;
     }
+    this.state.bidTurnsTaken += 1;
 
-    // Check if auction is complete
-    const activeBidders = this.countActiveBidders();
+    // Single-round auction: ends immediately on MAX_BID (30) or once all N players have had their 1 turn
+    const count = this.playerCount();
     const auctionWon =
-      this.state.highBid >= MAX_BID ||
-      (this.state.highBidder !== null && activeBidders <= 1);
+      this.state.highBid >= MAX_BID || this.state.bidTurnsTaken >= count;
 
-    const nextSeat = auctionWon ? this.state.highBidder : this.findNextBidder(seat);
+    const nextSeat = auctionWon ? this.state.highBidder : (seat + 1) % count;
 
     if (this.state.mode === 'host') {
       this.network.broadcast({
@@ -795,6 +779,7 @@ export class FortyFiveController {
         highBid: this.state.highBid,
         highBidder: this.state.highBidder,
         passedSeats: this.state.passedSeats,
+        bidTurnsTaken: this.state.bidTurnsTaken,
         auctionWon,
         nextSeat,
       });
@@ -1595,6 +1580,7 @@ export class FortyFiveController {
           highBid: this.state.highBid,
           highBidder: this.state.highBidder,
           passedSeats: this.state.passedSeats,
+          bidTurnsTaken: this.state.bidTurnsTaken,
           trumpSuit: this.state.trumpSuit,
           discardDone: this.state.discardDone,
           trick: this.state.trick,
@@ -1620,6 +1606,9 @@ export class FortyFiveController {
       this.state.highBid = msg.highBid;
       this.state.highBidder = msg.highBidder;
       this.state.passedSeats = msg.passedSeats;
+      if (typeof msg.bidTurnsTaken === 'number') {
+        this.state.bidTurnsTaken = msg.bidTurnsTaken;
+      }
       await this.animateBidEvent({
         seat: msg.seat,
         amount: msg.amount,
@@ -1681,6 +1670,7 @@ export class FortyFiveController {
       this.state.highBid = s.highBid;
       this.state.highBidder = s.highBidder;
       this.state.passedSeats = s.passedSeats;
+      this.state.bidTurnsTaken = s.bidTurnsTaken || 0;
       this.state.trumpSuit = s.trumpSuit;
       this.state.discardDone = s.discardDone;
       this.state.trick = s.trick;

@@ -74,7 +74,7 @@ export const GAMES = {
         <h3>Bidding, Kitty & Discard (First to 120)</h3>
         <p>
           Each player is dealt <strong>5 cards</strong> with a <strong>3-card face-down Kitty</strong> in the center.
-          Starting left of the dealer, bid <strong>15, 20, 25, or 30</strong> (in steps of 5) or Pass. If everyone passes, the dealer must bid <strong>15</strong>.
+          Starting left of the dealer, each player gets <strong>one turn</strong> to bid <strong>15, 20, 25, or 30</strong> (outbidding by at least 5) or Pass — no second round of bidding. If everyone passes, the dealer must bid <strong>15</strong>.
         </p>
         <p style="margin-top:6px;">
           The bid winner chooses the <strong>trump suit</strong>, takes the 3-card Kitty (8 cards), and <strong>leads the first trick</strong>. Every player may discard down to at least <strong>1 card</strong> (non-bidders 0–4; bidder 3–7) and is dealt back up to 5 cards!
