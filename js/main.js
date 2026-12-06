@@ -126,6 +126,7 @@ function showHomeScreen() {
   dom.lobbyModal.classList.add('hidden');
   ui.hideSummary();
   ui.clearAssist();
+  ui.resetScoreHistory();
   ui.dom.topHud.classList.add('hidden');
   ui.dom.tableStage.classList.add('hidden');
   dom.homeScreen.classList.remove('hidden');
@@ -247,6 +248,13 @@ function renderLobbyOptions() {
         const choice = opt.choices[Number(btn.dataset.choiceIdx)];
         cfg[opt.key] = choice.value;
         renderLobbyOptions();
+        if (app.inActiveMatch && app.activeGameId === app.selectedGameId && app.controller) {
+          if (typeof app.controller.updateLiveConfig === 'function') {
+            app.controller.updateLiveConfig(cfg);
+          } else if (opt.key === 'scoreHistoryInHand') {
+            ui.setAllowScoreHistoryInHand(Boolean(choice.value));
+          }
+        }
         if (app.waitingState === 'host') {
           network.updateHostConfig({
             config: cfg,
@@ -663,7 +671,9 @@ dom.lobbyModal.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (!ui.dom.rulesDrawer.classList.contains('hidden')) {
+    if (ui.scoreHistoryOpen) {
+      ui.toggleScoreHistory(false);
+    } else if (!ui.dom.rulesDrawer.classList.contains('hidden')) {
       ui.dom.rulesDrawer.classList.add('hidden');
     } else if (!dom.lobbyModal.classList.contains('hidden')) {
       if (app.inActiveMatch) closeLobbyOverlay();

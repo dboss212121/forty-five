@@ -19,6 +19,7 @@ export const GAMES = {
       playerCount: 4, // 2 | 3 | 4 (4P = 2v2 Teams)
       inTheGreen: true, // Visual green highlight at 90+ points
       allowReneging: true, // 5, J, A♥ exempt when lower trump is led
+      scoreHistoryInHand: true, // Expandable per-round score sheet during hand
     },
     getTargetSeats: (cfg) => Number(cfg?.playerCount || 4),
     options: [
@@ -45,6 +46,14 @@ export const GAMES = {
         choices: [
           { value: true, title: 'On', sub: 'Top 3 trumps exempt on low trump' },
           { value: false, title: 'Off', sub: 'Must always follow trump' },
+        ],
+      },
+      {
+        key: 'scoreHistoryInHand',
+        label: 'Score Sheet During Hand',
+        choices: [
+          { value: true, title: 'On', sub: 'Tap score to view per-round' },
+          { value: false, title: 'Off', sub: 'Between hands only' },
         ],
       },
     ],
@@ -109,6 +118,7 @@ export const GAMES = {
       noPickerMode: 'leaster', // 'leaster' | 'forced-pick' | 'doubler'
       doubleOnBump: true, // true | false
       spitz: false, // false | true
+      scoreHistoryInHand: true,
     },
     getTargetSeats: (cfg) => Number(cfg?.playerCount || 5),
     options: [
@@ -153,6 +163,14 @@ export const GAMES = {
         choices: [
           { value: false, title: 'Standard', sub: '7♦ is lowest trump' },
           { value: true, title: 'Spitz On', sub: '7♦ is 2nd-highest trump' },
+        ],
+      },
+      {
+        key: 'scoreHistoryInHand',
+        label: 'Score Sheet During Hand',
+        choices: [
+          { value: true, title: 'On', sub: 'Tap score to view per-round' },
+          { value: false, title: 'Off', sub: 'Between hands only' },
         ],
       },
     ],
@@ -211,6 +229,7 @@ export const GAMES = {
       startingChips: 1000, // 500 | 1000 | 2000
       blinds: '10/20', // '5/10' | '10/20' | '25/50'
       blindEscalation: false, // false | true
+      scoreHistoryInHand: true,
     },
     getTargetSeats: (cfg) => Number(cfg?.playerCount || 6),
     options: [
@@ -248,6 +267,14 @@ export const GAMES = {
         choices: [
           { value: false, title: 'Fixed', sub: 'Blinds stay constant' },
           { value: true, title: 'Double / 6 Hands', sub: 'Tournament pace' },
+        ],
+      },
+      {
+        key: 'scoreHistoryInHand',
+        label: 'Hand History During Hand',
+        choices: [
+          { value: true, title: 'On', sub: 'Tap stack/pot to view rounds' },
+          { value: false, title: 'Off', sub: 'Between hands only' },
         ],
       },
     ],

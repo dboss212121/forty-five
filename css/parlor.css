@@ -1109,6 +1109,187 @@
 }
 
 /* ==========================================================================
+   Expandable Per-Round Score Sheet (HUD Popover + Hand Summary Drawer)
+   ========================================================================== */
+
+.hud-center.is-expandable {
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.hud-center.is-expandable:hover {
+  border-color: var(--gold-bright);
+  background: rgba(24, 18, 14, 0.94);
+}
+
+.score-expand-caret {
+  font-size: 0.72rem;
+  color: var(--gold);
+  margin-left: -4px;
+  line-height: 1;
+}
+
+.score-history-popover {
+  position: fixed;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 20px));
+  max-height: min(44vh, 320px);
+  z-index: 48;
+  border-radius: 14px;
+  background: rgba(16, 13, 11, 0.96);
+  border: 1px solid rgba(217, 181, 108, 0.48);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.score-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(217, 181, 108, 0.22);
+  background: rgba(28, 21, 16, 0.7);
+}
+
+.score-history-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.score-history-close {
+  width: 26px;
+  height: 26px;
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.score-history-body {
+  padding: 8px 10px 10px;
+  overflow-y: auto;
+}
+
+.score-history-empty {
+  margin: 8px 4px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.score-history-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.score-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+}
+
+.score-history-table th {
+  text-align: right;
+  padding: 5px 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid rgba(217, 181, 108, 0.24);
+  white-space: nowrap;
+}
+
+.score-history-table th:first-child {
+  text-align: left;
+}
+
+.score-history-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+
+.score-history-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sh-col-hand {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sh-col-hand strong {
+  color: var(--ivory);
+  margin-right: 4px;
+}
+
+.sh-detail {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.sh-col-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sh-delta {
+  font-weight: 700;
+  margin-right: 5px;
+}
+
+.sh-total {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+/* Collapsible Per-Round Score Sheet inside Hand Summary Modal */
+.summary-history-wrap {
+  margin-bottom: 14px;
+}
+
+.summary-history-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 181, 108, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--gold-bright);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.summary-history-toggle:hover {
+  border-color: var(--gold);
+  background: rgba(217, 181, 108, 0.1);
+}
+
+.summary-history-panel {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+/* ==========================================================================
    Assisted Play Coach Toggle, Floating Panel & Card/Button Recommendations
    ========================================================================== */
 

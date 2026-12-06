@@ -14,8 +14,8 @@
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="css/styles.css?v=6" />
-  <link rel="stylesheet" href="css/parlor.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/parlor.css?v=7" />
 </head>
 <body>
   <!-- ====================================================================== -->
@@ -98,6 +98,15 @@
       </button>
     </div>
   </header>
+
+  <!-- Expandable Per-Round Score Sheet Popover (Toggled by Tapping Scoreboard) -->
+  <div class="score-history-popover hidden" id="score-history-popover" role="region" aria-label="Per-round score sheet">
+    <div class="score-history-header">
+      <span class="score-history-title" id="score-history-title">Score Sheet (Per Round)</span>
+      <button class="icon-close score-history-close" id="btn-close-score-history" type="button" aria-label="Close score sheet">✕</button>
+    </div>
+    <div class="score-history-body" id="score-history-body"></div>
+  </div>
 
   <!-- ====================================================================== -->
   <!-- SHARED FELT CARD TABLE STAGE (2–8 Players)                             -->
@@ -300,6 +309,7 @@
 
       <div class="summary-extra hidden" id="summary-extra"></div>
       <div class="summary-standings" id="summary-standings"></div>
+      <div class="summary-history-wrap hidden" id="summary-history-wrap"></div>
 
       <div class="summary-actions">
         <button class="btn btn-gold btn-lg" id="btn-next-hand" type="button">
@@ -356,6 +366,6 @@
 
   <!-- PeerJS for Zero-Backend WebRTC Multiplayer (2–8 Players) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script type="module" src="js/main.js?v=6"></script>
+  <script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>

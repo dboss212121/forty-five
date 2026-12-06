@@ -125,6 +125,11 @@ export class SheepsheadController {
       isPoker: false,
     });
 
+    this.ui.configureScoreHistory({
+      columns: roster.map((r) => r.name),
+      allowInHand: config.scoreHistoryInHand !== false,
+    });
+
     this.ui.dom.trumpPedestal.classList.remove('hidden');
     this.ui.hideSummary();
     this.renderTrumpCheatSheet();
@@ -1408,6 +1413,21 @@ export class SheepsheadController {
       : summary.pickerWon
       ? `Picker Team Wins (${summary.pickerPoints}–${summary.defenderPoints})`
       : `Defenders Win (${summary.defenderPoints}–${summary.pickerPoints})`;
+
+    this.ui.pushScoreHistoryRow({
+      handNumber: this.state.handNumber,
+      detail: summary.isLeaster
+        ? 'Leaster'
+        : `${summary.pickerPoints}–${summary.defenderPoints}`,
+      cells: this.state.roster.map((_, s) => {
+        const d = summary.deltas[s] || 0;
+        return {
+          delta: d === 0 ? '0' : this.formatSigned(d),
+          deltaTone: d > 0 ? 'pos' : d < 0 ? 'neg' : 'neutral',
+          total: this.formatSigned(this.state.scores[s]),
+        };
+      }),
+    });
 
     this.ui.showSummary({
       kicker: `HAND #${this.state.handNumber} • ${summary.grade.toUpperCase()}`,

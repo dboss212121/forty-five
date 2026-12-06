@@ -97,6 +97,13 @@ export class TableUI {
       assistThreats: document.getElementById('assist-threats'),
       btnAssistCollapse: document.getElementById('btn-assist-collapse'),
 
+      // Score Sheet Popover
+      scoreHistoryPopover: document.getElementById('score-history-popover'),
+      scoreHistoryTitle: document.getElementById('score-history-title'),
+      scoreHistoryBody: document.getElementById('score-history-body'),
+      btnCloseScoreHistory: document.getElementById('btn-close-score-history'),
+      summaryHistoryWrap: document.getElementById('summary-history-wrap'),
+
       // Rules Drawer
       rulesDrawer: document.getElementById('rules-drawer'),
       rulesTitle: document.getElementById('rules-title'),
@@ -107,6 +114,22 @@ export class TableUI {
     this.oppElements = new Map();
     this.trickSlotElements = new Map();
     this._bubbleTimers = new Map();
+
+    // Per-round Score Sheet state
+    this.scoreHistory = [];
+    this.scoreHistoryColumns = [];
+    this.allowScoreHistoryInHand = true;
+    this.scoreHistoryOpen = false;
+
+    if (this.dom.scoreboard) {
+      this.dom.scoreboard.addEventListener('click', () => {
+        if (!this.allowScoreHistoryInHand) return;
+        this.toggleScoreHistory();
+      });
+    }
+    if (this.dom.btnCloseScoreHistory) {
+      this.dom.btnCloseScoreHistory.addEventListener('click', () => this.toggleScoreHistory(false));
+    }
 
     // Assisted Play state (persisted in localStorage)
     this.assistEnabled = this._loadAssistPref();
@@ -269,7 +292,118 @@ export class TableUI {
   }
 
   setScoreboardHtml(html) {
-    this.dom.scoreboard.innerHTML = html;
+    const caretHtml = this.allowScoreHistoryInHand
+      ? `<span class="score-expand-caret" aria-hidden="true">${this.scoreHistoryOpen ? '▴' : '▾'}</span>`
+      : '';
+    this.dom.scoreboard.innerHTML = `${html}${caretHtml}`;
+    this.dom.scoreboard.classList.toggle('is-expandable', this.allowScoreHistoryInHand);
+    this.dom.scoreboard.title = this.allowScoreHistoryInHand
+      ? 'Tap to expand per-round score sheet'
+      : '';
+  }
+
+  configureScoreHistory({ columns = [], allowInHand = true } = {}) {
+    this.scoreHistoryColumns = columns;
+    this.allowScoreHistoryInHand = Boolean(allowInHand);
+    this.scoreHistory = [];
+    this.toggleScoreHistory(false);
+    this._renderScoreHistoryPopover();
+  }
+
+  setAllowScoreHistoryInHand(allow) {
+    this.allowScoreHistoryInHand = Boolean(allow);
+    if (!this.allowScoreHistoryInHand) {
+      this.toggleScoreHistory(false);
+    }
+    this.dom.scoreboard.classList.toggle('is-expandable', this.allowScoreHistoryInHand);
+    const existingCaret = this.dom.scoreboard.querySelector('.score-expand-caret');
+    if (this.allowScoreHistoryInHand && !existingCaret && this.dom.scoreboard.innerHTML.trim()) {
+      const span = document.createElement('span');
+      span.className = 'score-expand-caret';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = this.scoreHistoryOpen ? '▴' : '▾';
+      this.dom.scoreboard.appendChild(span);
+    } else if (!this.allowScoreHistoryInHand && existingCaret) {
+      existingCaret.remove();
+    }
+  }
+
+  resetScoreHistory() {
+    this.scoreHistory = [];
+    this.toggleScoreHistory(false);
+    this._renderScoreHistoryPopover();
+  }
+
+  pushScoreHistoryRow({ handNumber, detail = '', cells = [] }) {
+    this.scoreHistory.push({ handNumber, detail, cells });
+    this._renderScoreHistoryPopover();
+  }
+
+  toggleScoreHistory(forceState = null) {
+    const next = forceState === null ? !this.scoreHistoryOpen : Boolean(forceState);
+    if (next && !this.allowScoreHistoryInHand) return;
+    this.scoreHistoryOpen = next;
+    if (this.dom.scoreHistoryPopover) {
+      this.dom.scoreHistoryPopover.classList.toggle('hidden', !this.scoreHistoryOpen);
+      if (this.scoreHistoryOpen) {
+        this._renderScoreHistoryPopover();
+      }
+    }
+    const caret = this.dom.scoreboard?.querySelector('.score-expand-caret');
+    if (caret) caret.textContent = this.scoreHistoryOpen ? '▴' : '▾';
+  }
+
+  _buildScoreHistoryTableHtml() {
+    if (this.scoreHistory.length === 0) {
+      return '<p class="score-history-empty">No completed rounds yet — finish Hand #1 to see per-round scoring.</p>';
+    }
+
+    const headCols = this.scoreHistoryColumns
+      .map((col) => `<th>${col}</th>`)
+      .join('');
+
+    const bodyRows = this.scoreHistory
+      .map(
+        (row) => `
+        <tr>
+          <td class="sh-col-hand">
+            <strong>#${row.handNumber}</strong>
+            ${row.detail ? `<span class="sh-detail">${row.detail}</span>` : ''}
+          </td>
+          ${row.cells
+            .map(
+              (cell) => `
+            <td class="sh-col-num">
+              <span class="sh-delta delta-${cell.deltaTone || 'neutral'}">${cell.delta}</span>
+              <span class="sh-total">${cell.total}</span>
+            </td>
+          `
+            )
+            .join('')}
+        </tr>
+      `
+      )
+      .join('');
+
+    return `
+      <div class="score-history-table-wrap">
+        <table class="score-history-table">
+          <thead>
+            <tr>
+              <th>Hand</th>
+              ${headCols}
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  _renderScoreHistoryPopover() {
+    if (!this.dom.scoreHistoryBody) return;
+    this.dom.scoreHistoryTitle.textContent = `Score Sheet (${this.scoreHistory.length} ${this.scoreHistory.length === 1 ? 'Round' : 'Rounds'})`;
+    this.dom.scoreHistoryBody.innerHTML = this._buildScoreHistoryTableHtml();
   }
 
   setStatus(text) {
@@ -603,6 +737,32 @@ export class TableUI {
       )
       .join('');
 
+    if (this.dom.summaryHistoryWrap) {
+      if (this.scoreHistory.length > 0) {
+        this.dom.summaryHistoryWrap.innerHTML = `
+          <button type="button" class="summary-history-toggle" id="btn-toggle-sum-history">
+            <span>Per-Round Score Sheet (${this.scoreHistory.length} ${this.scoreHistory.length === 1 ? 'Hand' : 'Hands'})</span>
+            <span class="sum-hist-caret">▾</span>
+          </button>
+          <div class="summary-history-panel hidden" id="summary-history-panel">
+            ${this._buildScoreHistoryTableHtml()}
+          </div>
+        `;
+        const toggleBtn = this.dom.summaryHistoryWrap.querySelector('#btn-toggle-sum-history');
+        const panel = this.dom.summaryHistoryWrap.querySelector('#summary-history-panel');
+        const caret = this.dom.summaryHistoryWrap.querySelector('.sum-hist-caret');
+        toggleBtn.addEventListener('click', () => {
+          const open = panel.classList.toggle('hidden');
+          caret.textContent = open ? '▾' : '▴';
+        });
+        this.dom.summaryHistoryWrap.classList.remove('hidden');
+      } else {
+        this.dom.summaryHistoryWrap.innerHTML = '';
+        this.dom.summaryHistoryWrap.classList.add('hidden');
+      }
+    }
+
+    this.toggleScoreHistory(false);
     this.dom.btnNextHand.textContent = nextLabel;
     this.dom.btnNextHand.classList.toggle('hidden', !canAdvance);
     this.dom.btnNextHand.onclick = onNext;

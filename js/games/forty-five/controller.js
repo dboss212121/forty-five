@@ -122,6 +122,23 @@ export class FortyFiveController {
     this.ui.hideSummary();
   }
 
+  updateLiveConfig(cfg) {
+    if (!cfg) return;
+    if (typeof cfg.inTheGreen === 'boolean') {
+      this.state.config.inTheGreen = cfg.inTheGreen;
+    }
+    if (typeof cfg.allowReneging === 'boolean') {
+      this.state.config.allowReneging = cfg.allowReneging;
+    }
+    if (typeof cfg.scoreHistoryInHand === 'boolean') {
+      this.state.config.scoreHistoryInHand = cfg.scoreHistoryInHand;
+      this.ui.setAllowScoreHistoryInHand(cfg.scoreHistoryInHand);
+    }
+    this.updateHudAndPlates();
+    this.renderTrickSlots();
+    this.renderHands();
+  }
+
   async startMatch({ mode, mySeat, roster, config = {}, roomCode = null }) {
     const count = roster.length;
     const teamCount = count === 4 ? 2 : count;
@@ -132,6 +149,7 @@ export class FortyFiveController {
     this.state.config = {
       inTheGreen: config.inTheGreen !== false,
       allowReneging: config.allowReneging !== false,
+      scoreHistoryInHand: config.scoreHistoryInHand !== false,
     };
     this.state.scores = Array(teamCount).fill(0);
     this.state.dealerIndex = 0;
@@ -153,6 +171,19 @@ export class FortyFiveController {
       mySeat,
       names: roster.map((r) => r.name),
       isPoker: false,
+    });
+
+    const historyColumns =
+      count === 4
+        ? [
+            `${roster[0]?.name || 'P1'} & ${roster[2]?.name || 'P3'}`,
+            `${roster[1]?.name || 'P2'} & ${roster[3]?.name || 'P4'}`,
+          ]
+        : roster.map((r) => r.name);
+
+    this.ui.configureScoreHistory({
+      columns: historyColumns,
+      allowInHand: this.state.config.scoreHistoryInHand,
     });
 
     this.ui.dom.trumpPedestal.classList.remove('hidden');
@@ -1478,6 +1509,21 @@ export class FortyFiveController {
       ? `Scored ${summary.bidderRawPoints} points on a ${summary.bidAmount} bid.`
       : `Only took ${summary.bidderRawPoints} of ${summary.bidAmount} needed — loses ${summary.bidAmount} points.`;
 
+    const trumpSym = this.state.trumpSuit ? SUIT_META[this.state.trumpSuit].symbol : '';
+    const historyCells = this.state.scores.map((total, idx) => {
+      const d = summary.teamDeltas[idx] || 0;
+      return {
+        delta: d > 0 ? `+${d}` : String(d),
+        deltaTone: d > 0 ? 'pos' : d < 0 ? 'neg' : 'neutral',
+        total: String(total),
+      };
+    });
+    this.ui.pushScoreHistoryRow({
+      handNumber: this.state.handNumber,
+      detail: `Bid ${summary.bidAmount}${trumpSym}`,
+      cells: historyCells,
+    });
+
     this.ui.showSummary({
       kicker:
         matchWinnerTeam !== null
@@ -1499,6 +1545,7 @@ export class FortyFiveController {
           this.state.scores = Array(this.state.scores.length).fill(0);
           this.state.handNumber = 0;
           this.state.dealerIndex = 0;
+          this.ui.resetScoreHistory();
         }
         await this.startNewHandAuthoritative();
       },

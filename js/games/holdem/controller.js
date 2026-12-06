@@ -122,6 +122,11 @@ export class HoldemController {
       isPoker: true,
     });
 
+    this.ui.configureScoreHistory({
+      columns: roster.map((r) => r.name),
+      allowInHand: config.scoreHistoryInHand !== false,
+    });
+
     this.ui.hideSummary();
     this.renderCommunityBoard();
     this.updateHudAndPlates();
@@ -1159,6 +1164,19 @@ export class HoldemController {
             .join('')}</div>`
         : '';
 
+    this.ui.pushScoreHistoryRow({
+      handNumber: this.state.handNumber,
+      detail: `Pot $${this.totalPot()}`,
+      cells: this.state.roster.map((_, s) => {
+        const net = (payouts[s] || 0) - (this.state.handContribs[s] || 0);
+        return {
+          delta: net === 0 ? '0' : net > 0 ? `+$${net}` : `-$${Math.abs(net)}`,
+          deltaTone: net > 0 ? 'pos' : net < 0 ? 'neg' : 'neutral',
+          total: `$${this.state.chips[s]}`,
+        };
+      }),
+    });
+
     this.ui.showSummary({
       kicker: matchWinner !== null ? 'TABLE CHAMPION' : `HAND #${this.state.handNumber} COMPLETE`,
       title:
@@ -1184,6 +1202,7 @@ export class HoldemController {
           this.state.smallBlind = this.state.config.smallBlind;
           this.state.bigBlind = this.state.config.bigBlind;
           this.state.handNumber = 0;
+          this.ui.resetScoreHistory();
         }
         await this.startNewHandAuthoritative();
       },
