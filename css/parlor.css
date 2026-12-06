@@ -1989,3 +1989,241 @@
   }
 }
 
+/* ==========================================================================
+   VISUAL FLAIR — Subtle Embossed Trump Suit Watermark on the Table Felt
+   ========================================================================== */
+
+.felt-trump-emboss {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.6s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.felt-trump-emboss.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.felt-emboss-ring {
+  position: relative;
+  width: clamp(164px, 31vmin, 276px);
+  height: clamp(164px, 31vmin, 276px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(0, 0, 0, 0.22);
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(0, 0, 0, 0.14) 0%,
+    rgba(0, 0, 0, 0.05) 56%,
+    transparent 74%
+  );
+  box-shadow:
+    inset 0 2px 12px rgba(0, 0, 0, 0.26),
+    inset 0 -1px 0 rgba(190, 240, 210, 0.06),
+    0 1px 0 rgba(210, 248, 224, 0.06);
+}
+
+.felt-emboss-ring::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  border: 1px dashed rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 0 rgba(200, 244, 218, 0.05);
+}
+
+.felt-emboss-suit {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(6rem, 16.5vmin, 10.6rem);
+  line-height: 1;
+  user-select: none;
+  color: rgba(4, 24, 15, 0.34);
+  text-shadow:
+    0 -1.5px 1px rgba(0, 0, 0, 0.44),
+    0 1.5px 1px rgba(176, 236, 202, 0.08);
+  transform: translateY(-2px);
+  transition: color 0.35s ease, text-shadow 0.35s ease;
+}
+
+/* Barely-there warm burgundy/gold whisper for Hearts & Diamonds while staying embossed felt */
+.felt-trump-emboss[data-suit='H'] .felt-emboss-ring,
+.felt-trump-emboss[data-suit='D'] .felt-emboss-ring {
+  border-color: rgba(44, 12, 16, 0.24);
+  box-shadow:
+    inset 0 2px 12px rgba(34, 8, 12, 0.25),
+    inset 0 -1px 0 rgba(240, 198, 150, 0.06),
+    0 1px 0 rgba(240, 204, 164, 0.06);
+}
+
+.felt-trump-emboss[data-suit='H'] .felt-emboss-suit,
+.felt-trump-emboss[data-suit='D'] .felt-emboss-suit {
+  color: rgba(54, 14, 18, 0.30);
+  text-shadow:
+    0 -1.5px 1px rgba(0, 0, 0, 0.42),
+    0 1.5px 1px rgba(242, 198, 152, 0.09);
+}
+
+/* ==========================================================================
+   VISUAL FLAIR — Grouped Settings Card (Master Toggle + Individual Switches)
+   ========================================================================== */
+
+.flair-group-card {
+  border-radius: 12px;
+  border: 1px solid rgba(217, 181, 108, 0.26);
+  background: linear-gradient(160deg, rgba(26, 34, 29, 0.65), rgba(14, 18, 16, 0.72));
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.flair-group-card.is-master-off {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(14, 16, 15, 0.52);
+}
+
+.flair-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.flair-group-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.flair-group-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.flair-group-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.flair-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transition: opacity 0.2s ease;
+}
+
+.flair-group-items.is-dimmed {
+  opacity: 0.46;
+}
+
+.flair-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.flair-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.flair-item-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.flair-item-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.flair-switch {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.flair-switch.is-on {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(22, 101, 52, 0.42);
+  color: #bbf7d0;
+}
+
+.flair-switch:disabled {
+  cursor: not-allowed;
+}
+
+.flair-switch-track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.18s ease;
+}
+
+.flair-switch.is-on .flair-switch-track {
+  background: #22c55e;
+}
+
+.flair-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f5f5f4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform 0.18s ease;
+}
+
+.flair-switch.is-on .flair-switch-thumb {
+  transform: translateX(12px);
+}
+
+.flair-switch-sm {
+  padding: 3px 7px 3px 4px;
+  font-size: 0.68rem;
+}
+
+.flair-switch-label {
+  min-width: 24px;
+  text-align: left;
+}
+
+

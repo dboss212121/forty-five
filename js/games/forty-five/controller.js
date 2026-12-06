@@ -106,9 +106,13 @@ export class FortyFiveController {
 
   isTeamInGreen(teamIndex) {
     return (
-      Boolean(this.state.config.inTheGreen) &&
+      Boolean(this.state.config.visualFlair && this.state.config.inTheGreen) &&
       (this.state.scores[teamIndex] || 0) >= GREEN_THRESHOLD
     );
+  }
+
+  isTrumpEmbossEnabled() {
+    return Boolean(this.state.config.visualFlair && this.state.config.trumpEmboss);
   }
 
   isSeatInGreen(seatIndex) {
@@ -124,6 +128,12 @@ export class FortyFiveController {
 
   updateLiveConfig(cfg) {
     if (!cfg) return;
+    if (typeof cfg.visualFlair === 'boolean') {
+      this.state.config.visualFlair = cfg.visualFlair;
+    }
+    if (typeof cfg.trumpEmboss === 'boolean') {
+      this.state.config.trumpEmboss = cfg.trumpEmboss;
+    }
     if (typeof cfg.inTheGreen === 'boolean') {
       this.state.config.inTheGreen = cfg.inTheGreen;
     }
@@ -134,6 +144,7 @@ export class FortyFiveController {
       this.state.config.scoreHistoryInHand = cfg.scoreHistoryInHand;
       this.ui.setAllowScoreHistoryInHand(cfg.scoreHistoryInHand);
     }
+    this.ui.setTrumpEmboss(this.state.trumpSuit, { enabled: this.isTrumpEmbossEnabled() });
     this.updateHudAndPlates();
     this.renderTrickSlots();
     this.renderHands();
@@ -147,6 +158,8 @@ export class FortyFiveController {
     this.state.mySeat = mySeat;
     this.state.roster = roster;
     this.state.config = {
+      visualFlair: config.visualFlair !== false,
+      trumpEmboss: config.trumpEmboss !== false,
       inTheGreen: config.inTheGreen !== false,
       allowReneging: config.allowReneging !== false,
       scoreHistoryInHand: config.scoreHistoryInHand !== false,
@@ -316,6 +329,7 @@ export class FortyFiveController {
 
   renderKittyAndTrumpPedestal() {
     this.ui.dom.trumpCardSlot.innerHTML = '';
+    this.ui.setTrumpEmboss(this.state.trumpSuit, { enabled: this.isTrumpEmbossEnabled() });
 
     if (this.state.kittyCount > 0) {
       const el = createCardElement(null, { faceUp: false });

@@ -213,8 +213,101 @@ function renderLobbyOptions() {
 
   const disableEdits = app.waitingState === 'guest';
 
+  const propagateChange = (changedKey, value) => {
+    renderLobbyOptions();
+    if (app.inActiveMatch && app.activeGameId === app.selectedGameId && app.controller) {
+      if (typeof app.controller.updateLiveConfig === 'function') {
+        app.controller.updateLiveConfig(cfg);
+      } else if (changedKey === 'scoreHistoryInHand') {
+        ui.setAllowScoreHistoryInHand(Boolean(value));
+      }
+    }
+    if (app.waitingState === 'host') {
+      network.updateHostConfig({
+        config: cfg,
+        maxPlayers: meta.getTargetSeats(cfg),
+      });
+      renderWaitingRoomRoster(network.getPublicRoster());
+    }
+  };
+
   for (const opt of meta.options) {
     if (opt.showIf && !opt.showIf(cfg)) continue;
+
+    if (opt.type === 'group') {
+      const masterOn = cfg[opt.key] !== false;
+      const groupCard = document.createElement('div');
+      groupCard.className = `flair-group-card${masterOn ? '' : ' is-master-off'}`;
+      groupCard.innerHTML = `
+        <div class="flair-group-header">
+          <div class="flair-group-title-wrap">
+            <span class="flair-group-title">✦ ${opt.label}</span>
+            ${opt.description ? `<span class="flair-group-desc">${opt.description}</span>` : ''}
+          </div>
+          <button
+            type="button"
+            class="flair-switch${masterOn ? ' is-on' : ''}"
+            role="switch"
+            aria-checked="${masterOn}"
+            aria-label="Toggle all ${opt.label}"
+            data-group-master="${opt.key}"
+            ${disableEdits ? 'disabled' : ''}
+          >
+            <span class="flair-switch-track"><span class="flair-switch-thumb"></span></span>
+            <span class="flair-switch-label">${masterOn ? 'All On' : 'All Off'}</span>
+          </button>
+        </div>
+        <div class="flair-group-items${masterOn ? '' : ' is-dimmed'}">
+          ${(opt.items || [])
+            .map((item) => {
+              const itemOn = cfg[item.key] !== false;
+              const effectiveOn = masterOn && itemOn;
+              return `
+                <div class="flair-item-row">
+                  <div class="flair-item-text">
+                    <span class="flair-item-label">${item.label}</span>
+                    ${item.sub ? `<span class="flair-item-sub">${item.sub}</span>` : ''}
+                  </div>
+                  <button
+                    type="button"
+                    class="flair-switch flair-switch-sm${effectiveOn ? ' is-on' : ''}"
+                    role="switch"
+                    aria-checked="${effectiveOn}"
+                    aria-label="${item.label}"
+                    data-item-key="${item.key}"
+                    ${disableEdits || !masterOn ? 'disabled' : ''}
+                  >
+                    <span class="flair-switch-track"><span class="flair-switch-thumb"></span></span>
+                    <span class="flair-switch-label">${effectiveOn ? 'On' : 'Off'}</span>
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+      const masterBtn = groupCard.querySelector('[data-group-master]');
+      masterBtn.addEventListener('click', () => {
+        if (disableEdits) return;
+        const nextVal = !(cfg[opt.key] !== false);
+        cfg[opt.key] = nextVal;
+        propagateChange(opt.key, nextVal);
+      });
+
+      groupCard.querySelectorAll('[data-item-key]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (disableEdits || cfg[opt.key] === false) return;
+          const key = btn.dataset.itemKey;
+          const nextVal = !(cfg[key] !== false);
+          cfg[key] = nextVal;
+          propagateChange(key, nextVal);
+        });
+      });
+
+      dom.lobbyOptions.appendChild(groupCard);
+      continue;
+    }
 
     const row = document.createElement('div');
     row.className = 'field-row';
@@ -247,21 +340,7 @@ function renderLobbyOptions() {
         if (disableEdits) return;
         const choice = opt.choices[Number(btn.dataset.choiceIdx)];
         cfg[opt.key] = choice.value;
-        renderLobbyOptions();
-        if (app.inActiveMatch && app.activeGameId === app.selectedGameId && app.controller) {
-          if (typeof app.controller.updateLiveConfig === 'function') {
-            app.controller.updateLiveConfig(cfg);
-          } else if (opt.key === 'scoreHistoryInHand') {
-            ui.setAllowScoreHistoryInHand(Boolean(choice.value));
-          }
-        }
-        if (app.waitingState === 'host') {
-          network.updateHostConfig({
-            config: cfg,
-            maxPlayers: meta.getTargetSeats(cfg),
-          });
-          renderWaitingRoomRoster(network.getPublicRoster());
-        }
+        propagateChange(opt.key, choice.value);
       });
     });
 

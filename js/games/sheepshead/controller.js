@@ -92,6 +92,25 @@ export class SheepsheadController {
     this.ui.hideSummary();
   }
 
+  isTrumpEmbossEnabled() {
+    return Boolean(this.state.config.visualFlair && this.state.config.trumpEmboss);
+  }
+
+  updateLiveConfig(cfg) {
+    if (!cfg) return;
+    if (typeof cfg.visualFlair === 'boolean') {
+      this.state.config.visualFlair = cfg.visualFlair;
+    }
+    if (typeof cfg.trumpEmboss === 'boolean') {
+      this.state.config.trumpEmboss = cfg.trumpEmboss;
+    }
+    if (typeof cfg.scoreHistoryInHand === 'boolean') {
+      this.state.config.scoreHistoryInHand = cfg.scoreHistoryInHand;
+      this.ui.setAllowScoreHistoryInHand(cfg.scoreHistoryInHand);
+    }
+    this.ui.setTrumpEmboss('D', { enabled: this.isTrumpEmbossEnabled() });
+  }
+
   async startMatch({ mode, mySeat, roster, config, roomCode = null }) {
     this.state.mode = mode;
     this.state.mySeat = mySeat;
@@ -102,6 +121,9 @@ export class SheepsheadController {
       noPickerMode: config.noPickerMode || 'leaster',
       doubleOnBump: config.doubleOnBump !== false,
       spitz: Boolean(config.spitz),
+      scoreHistoryInHand: config.scoreHistoryInHand !== false,
+      visualFlair: config.visualFlair !== false,
+      trumpEmboss: config.trumpEmboss !== false,
     };
     this.state.scores = Array(roster.length).fill(0);
     this.state.dealerIndex = 0;
@@ -127,7 +149,7 @@ export class SheepsheadController {
 
     this.ui.configureScoreHistory({
       columns: roster.map((r) => r.name),
-      allowInHand: config.scoreHistoryInHand !== false,
+      allowInHand: this.state.config.scoreHistoryInHand,
     });
 
     this.ui.dom.trumpPedestal.classList.remove('hidden');
@@ -142,6 +164,7 @@ export class SheepsheadController {
 
   renderTrumpCheatSheet() {
     const spitz = this.state.config.spitz;
+    this.ui.setTrumpEmboss('D', { enabled: this.isTrumpEmbossEnabled() });
     this.ui.renderTrumpOrderStrip({
       heading: spitz ? 'TRUMP (SPITZ ON)' : '14 TRUMPS',
       labels: getTrumpHierarchyLabels({ spitz }),

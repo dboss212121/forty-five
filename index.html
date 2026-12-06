@@ -14,8 +14,8 @@
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="css/styles.css?v=7" />
-  <link rel="stylesheet" href="css/parlor.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=8" />
+  <link rel="stylesheet" href="css/parlor.css?v=8" />
 </head>
 <body>
   <!-- ====================================================================== -->
@@ -116,6 +116,11 @@
       <div class="table-rail">
         <div class="table-felt" id="table-felt" data-arena-mode="trick" data-seat-count="2">
           <div class="felt-pinstripe"></div>
+          <div class="felt-trump-emboss" id="felt-trump-emboss" aria-hidden="true">
+            <div class="felt-emboss-ring">
+              <span class="felt-emboss-suit" id="felt-emboss-suit"></span>
+            </div>
+          </div>
 
           <!-- Dynamic Opponent Ring (1–7 Opponents) -->
           <section class="opponents-ring" id="opponents-ring" data-opp-count="1" aria-label="Opponents"></section>
@@ -366,6 +371,6 @@
 
   <!-- PeerJS for Zero-Backend WebRTC Multiplayer (2–8 Players) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script type="module" src="js/main.js?v=7"></script>
+  <script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

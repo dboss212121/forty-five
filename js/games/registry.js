@@ -17,9 +17,11 @@ export const GAMES = {
     accent: 'gold',
     defaultConfig: {
       playerCount: 4, // 2 | 3 | 4 (4P = 2v2 Teams)
-      inTheGreen: true, // Visual green highlight at 90+ points
       allowReneging: true, // 5, J, A♥ exempt when lower trump is led
       scoreHistoryInHand: true, // Expandable per-round score sheet during hand
+      visualFlair: true, // Master toggle for all visual flairs
+      trumpEmboss: true, // Subtle embossed trump suit watermark on the table felt
+      inTheGreen: true, // Visual green highlight at 90+ points
     },
     getTargetSeats: (cfg) => Number(cfg?.playerCount || 4),
     options: [
@@ -30,14 +32,6 @@ export const GAMES = {
           { value: 2, title: '2 Players', sub: '1 vs 1' },
           { value: 3, title: '3 Players', sub: 'Cut-Throat' },
           { value: 4, title: '4 Players', sub: '2 vs 2 Teams' },
-        ],
-      },
-      {
-        key: 'inTheGreen',
-        label: '"In the Green" at 90+ Pts',
-        choices: [
-          { value: true, title: 'On', sub: 'Highlight table & cards green' },
-          { value: false, title: 'Off', sub: 'Standard styling' },
         ],
       },
       {
@@ -54,6 +48,24 @@ export const GAMES = {
         choices: [
           { value: true, title: 'On', sub: 'Tap score to view per-round' },
           { value: false, title: 'Off', sub: 'Between hands only' },
+        ],
+      },
+      {
+        type: 'group',
+        key: 'visualFlair',
+        label: 'Visual Flair',
+        description: 'Table flourishes — toggle all or customize individually',
+        items: [
+          {
+            key: 'trumpEmboss',
+            label: 'Trump Suit Emboss',
+            sub: 'Subtle embossed trump suit on the felt',
+          },
+          {
+            key: 'inTheGreen',
+            label: '"In the Green" at 90+ Pts',
+            sub: 'Highlight table & cards green at 90+',
+          },
         ],
       },
     ],
@@ -119,6 +131,8 @@ export const GAMES = {
       doubleOnBump: true, // true | false
       spitz: false, // false | true
       scoreHistoryInHand: true,
+      visualFlair: true,
+      trumpEmboss: true,
     },
     getTargetSeats: (cfg) => Number(cfg?.playerCount || 5),
     options: [
@@ -171,6 +185,19 @@ export const GAMES = {
         choices: [
           { value: true, title: 'On', sub: 'Tap score to view per-round' },
           { value: false, title: 'Off', sub: 'Between hands only' },
+        ],
+      },
+      {
+        type: 'group',
+        key: 'visualFlair',
+        label: 'Visual Flair',
+        description: 'Table flourishes — toggle all or customize individually',
+        items: [
+          {
+            key: 'trumpEmboss',
+            label: 'Trump Suit Emboss (♦)',
+            sub: 'Subtle embossed Diamonds watermark on the felt',
+          },
         ],
       },
     ],

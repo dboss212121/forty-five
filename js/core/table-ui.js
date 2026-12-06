@@ -19,6 +19,8 @@ export class TableUI {
       topHud: document.getElementById('top-hud'),
       tableStage: document.getElementById('table-stage'),
       tableFelt: document.getElementById('table-felt'),
+      feltTrumpEmboss: document.getElementById('felt-trump-emboss'),
+      feltEmbossSuit: document.getElementById('felt-emboss-suit'),
 
       // HUD
       brandSuit: document.getElementById('hud-brand-suit'),
@@ -777,6 +779,47 @@ export class TableUI {
     this.dom.summaryModal.classList.add('hidden');
   }
 
+  /**
+   * Visual Flair: renders a subtle embossed trump suit watermark in the center felt.
+   * @param {'S'|'H'|'C'|'D'|null} suit
+   * @param {{ enabled?: boolean }} [opts]
+   */
+  setTrumpEmboss(suit, { enabled } = {}) {
+    if (typeof enabled === 'boolean') {
+      this._embossEnabled = enabled;
+    } else if (typeof this._embossEnabled !== 'boolean') {
+      this._embossEnabled = true;
+    }
+    this._embossSuit = suit || null;
+    this._syncTrumpEmboss();
+  }
+
+  setTrumpEmbossEnabled(enabled) {
+    this._embossEnabled = Boolean(enabled);
+    this._syncTrumpEmboss();
+  }
+
+  _syncTrumpEmboss() {
+    const wrap = this.dom.feltTrumpEmboss;
+    const glyph = this.dom.feltEmbossSuit;
+    if (!wrap || !glyph) return;
+
+    const SUIT_GLYPHS = { S: '♠', H: '♥', C: '♣', D: '♦' };
+    const suit = this._embossSuit;
+    const show = Boolean(this._embossEnabled && suit && SUIT_GLYPHS[suit]);
+
+    if (show) {
+      glyph.textContent = SUIT_GLYPHS[suit];
+      wrap.dataset.suit = suit;
+      wrap.classList.add('is-visible');
+    } else {
+      wrap.classList.remove('is-visible');
+      if (!suit) {
+        delete wrap.dataset.suit;
+      }
+    }
+  }
+
   clearTable() {
     this.dom.selfHand.innerHTML = '';
     this.dom.selfTrickPile.innerHTML = '';
@@ -785,6 +828,7 @@ export class TableUI {
     this.dom.trumpOrderStrip.classList.add('hidden');
     this.dom.communityBoard.innerHTML = '';
     this.dom.pokerSidePots.innerHTML = '';
+    this.setTrumpEmboss(null);
     this.clearActionBar();
     this.clearAssist();
     this.clearAllBubbles();
