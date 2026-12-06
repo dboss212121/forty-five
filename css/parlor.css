@@ -1042,8 +1042,42 @@
   z-index: 32;
 }
 
-.hand-self[data-selecting='true'][data-card-count='8'] .card-3d {
-  margin-left: calc(var(--card-w) * -0.34);
+/* ==========================================================================
+   Dynamic Viewport-Fitted Player Hand (Zero Clipping on Mobile & Desktop)
+   ========================================================================== */
+
+.hand-self {
+  max-width: 100%;
+  height: calc(var(--hand-card-w, var(--card-w)) * 1.4 + 8px);
+  box-sizing: border-box;
+}
+
+.hand-self .card-3d {
+  width: var(--hand-card-w, var(--card-w));
+  height: calc(var(--hand-card-w, var(--card-w)) * 1.4);
+  margin-left: 0 !important;
+  transform: translateY(var(--fan-y, 0px))
+    rotate(calc(var(--fan-rot, 0deg) * var(--hand-fan-scale, 1)));
+}
+
+.hand-self .card-3d + .card-3d {
+  margin-left: var(--hand-overlap, calc(var(--hand-card-w, var(--card-w)) * -0.18)) !important;
+}
+
+.hand-self[data-hand-compact='true'] .card-corner {
+  padding: 3px 3px;
+}
+
+.hand-self[data-hand-compact='true'] .corner-rank {
+  font-size: 11px;
+}
+
+.hand-self[data-hand-compact='true'] .corner-suit {
+  font-size: 10px;
+}
+
+.hand-self[data-hand-compact='true'] .center-pip {
+  font-size: 1.45rem;
 }
 
 /* ==========================================================================

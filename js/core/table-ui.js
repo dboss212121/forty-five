@@ -145,6 +145,107 @@ export class TableUI {
         this.dom.btnAssistCollapse.textContent = this.assistCollapsed ? '▸' : '▾';
       });
     }
+
+    // Dynamic Viewport-Aware Hand Auto-Fit (prevents card clipping on mobile)
+    this._fitHandRaf = null;
+    const scheduleFit = () => {
+      if (this._fitHandRaf) return;
+      this._fitHandRaf = requestAnimationFrame(() => {
+        this._fitHandRaf = null;
+        this.fitSelfHand();
+      });
+    };
+
+    if (this.dom.selfHand && typeof MutationObserver !== 'undefined') {
+      this._handObserver = new MutationObserver(() => this.fitSelfHand());
+      this._handObserver.observe(this.dom.selfHand, { childList: true });
+    }
+    if (this.dom.tableFelt && typeof ResizeObserver !== 'undefined') {
+      this._feltResizeObserver = new ResizeObserver(scheduleFit);
+      this._feltResizeObserver.observe(this.dom.tableFelt);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', scheduleFit, { passive: true });
+      window.addEventListener('orientationchange', scheduleFit, { passive: true });
+    }
+  }
+
+  /**
+   * Dynamically scales card width, overlap, and fan angle in #self-hand so that
+   * 100% of cards (including the leftmost card's top-left rank & suit) stay comfortably
+   * inside the table felt with a safe horizontal buffer on every phone & desktop width.
+   */
+  fitSelfHand() {
+    const hand = this.dom.selfHand;
+    if (!hand) return;
+    const count = hand.querySelectorAll(':scope > .card-3d').length;
+    if (count === 0) {
+      hand.style.removeProperty('--hand-card-w');
+      hand.style.removeProperty('--hand-overlap');
+      hand.style.removeProperty('--hand-fan-scale');
+      delete hand.dataset.handCompact;
+      return;
+    }
+
+    const vw = window.innerWidth || 390;
+    const isMobile = vw <= 680;
+    const feltRect = this.dom.tableFelt?.getBoundingClientRect();
+    const rawAvail = feltRect && feltRect.width > 120 ? feltRect.width : vw;
+
+    // Generous horizontal buffer so outer card corners & tilt NEVER touch or clip off screen
+    const sideBuffer = isMobile ? 28 : 56;
+    const maxHandWidth = Math.max(220, rawAvail - sideBuffer);
+
+    // Base card width matching CSS breakpoints (deterministic across browsers)
+    const baseW =
+      vw <= 375
+        ? Math.min(66, Math.max(56, vw * 0.168))
+        : vw <= 680
+          ? Math.min(80, Math.max(64, vw * 0.182))
+          : Math.min(112, Math.max(78, vw * 0.086));
+
+    // Flatten outer fan rotation on dense mobile hands so leftmost corner stays upright & inside buffer
+    const fanScale = isMobile ? (count >= 8 ? 0.38 : count >= 6 ? 0.58 : 0.85) : 1;
+    const tiltPad = count > 1 ? Math.round(12 * fanScale) : 0;
+    const usableWidth = Math.max(200, maxHandWidth - tiltPad);
+
+    // Preferred comfortable overlap ratio when plenty of room exists
+    const defaultOverlapRatio =
+      count <= 5 ? 0.16 : count === 6 ? 0.24 : count === 7 ? 0.30 : 0.36;
+
+    // Minimum visible strip per card so top-left rank & suit are ALWAYS 100% readable
+    const minVisibleRatio = count >= 10 ? 0.40 : 0.48;
+
+    let cardW = baseW;
+    let step = cardW * (1 - defaultOverlapRatio);
+    const neededAtDefault = cardW + (count - 1) * step;
+
+    if (neededAtDefault > usableWidth && count > 1) {
+      const stepNeeded = (usableWidth - cardW) / (count - 1);
+      const minStepAtBase = Math.max(cardW * minVisibleRatio, isMobile ? 26 : 32);
+
+      if (stepNeeded >= minStepAtBase) {
+        // Fits at full card size by tightening overlap while keeping >48% of each card visible
+        step = stepNeeded;
+      } else {
+        // Gently zoom out card width so every card still gets a crisp readable index inside buffer
+        const denom = 1 + (count - 1) * minVisibleRatio;
+        const fittedW = usableWidth / denom;
+        cardW = Math.max(46, Math.min(baseW, fittedW));
+        step = (usableWidth - cardW) / (count - 1);
+      }
+    }
+
+    const overlapPx = Math.min(0, step - cardW);
+
+    hand.style.setProperty('--hand-card-w', `${cardW.toFixed(1)}px`);
+    hand.style.setProperty('--hand-overlap', `${overlapPx.toFixed(1)}px`);
+    hand.style.setProperty('--hand-fan-scale', String(fanScale));
+    if (cardW < 62) {
+      hand.dataset.handCompact = 'true';
+    } else {
+      delete hand.dataset.handCompact;
+    }
   }
 
   _loadAssistPref() {
